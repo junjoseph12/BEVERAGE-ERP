@@ -1,0 +1,654 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="form-wrapper">
+    <div class="form-card">
+        <div class="form-header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <i class="fas fa-cube"></i>
+                </div>
+                <div class="header-text">
+                    <h1 class="form-title">{{ title }}</h1>
+                    <p class="form-subtitle">{% if 'Edit' in title %}Update product information{% else %}Add a new product to your inventory system{% endif %}</p>
+                </div>
+            </div>
+            <a href="{% url 'inventory_list' %}" class="btn btn-back">
+                <i class="fas fa-arrow-left"></i>
+                Back to Products
+            </a>
+        </div>
+
+        <div class="form-body">
+            <form method="post" class="modern-form">
+                {% csrf_token %}
+                
+                <div class="form-section">
+                    <h3 class="section-title">Product Information</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="{{ form.product_name.id_for_label }}" class="form-label">
+                                <i class="fas fa-tag"></i>
+                                Product Name *
+                            </label>
+                            {{ form.product_name }}
+                            {% if form.product_name.errors %}
+                            <div class="error-message">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ form.product_name.errors }}
+                            </div>
+                            {% endif %}
+                            <div class="form-hint">Enter the name of the product</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ form.category.id_for_label }}" class="form-label">
+                                <i class="fas fa-folder"></i>
+                                Category *
+                            </label>
+                            {{ form.category }}
+                            {% if form.category.errors %}
+                            <div class="error-message">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ form.category.errors }}
+                            </div>
+                            {% endif %}
+                            <div class="form-hint">e.g., 1.5liters, 1liter, 500ml, 16oz</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3 class="section-title">Stock Settings</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="{{ form.current_stock.id_for_label }}" class="form-label">
+                                <i class="fas fa-boxes"></i>
+                                Current Stock
+                            </label>
+                            <div class="input-with-actions">
+                                {{ form.current_stock }}
+                                <div class="stock-actions">
+                                    <button type="button" class="btn-stock-action" data-action="decrease">
+                                        <i class="fas fa-minus"></i>
+                                    </button>
+                                    <button type="button" class="btn-stock-action" data-action="increase">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% if form.current_stock.errors %}
+                            <div class="error-message">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ form.current_stock.errors }}
+                            </div>
+                            {% endif %}
+                            <div class="form-hint">Initial stock quantity</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ form.min_stock_level.id_for_label }}" class="form-label">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                Minimum Stock Level *
+                            </label>
+                            <div class="input-with-actions">
+                                {{ form.min_stock_level }}
+                                <div class="stock-actions">
+                                    <button type="button" class="btn-stock-action" data-action="decrease-min">
+                                        <i class="fas fa-minus"></i>
+                                    </button>
+                                    <button type="button" class="btn-stock-action" data-action="increase-min">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% if form.min_stock_level.errors %}
+                            <div class="error-message">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ form.min_stock_level.errors }}
+                            </div>
+                            {% endif %}
+                            <div class="form-hint">Alert when stock falls below this level</div>
+                        </div>
+                    </div>
+
+                    <div class="stock-alert-info">
+                        <div class="alert-indicator">
+                            <div class="alert-bar">
+                                <div class="alert-fill" id="alert-level-indicator"></div>
+                            </div>
+                            <div class="alert-labels">
+                                <span>Safe</span>
+                                <span>Warning</span>
+                                <span>Critical</span>
+                            </div>
+                        </div>
+                        <div class="alert-status" id="alert-status">
+                            <i class="fas fa-info-circle"></i>
+                            <span>Stock alerts will trigger when current stock falls below minimum level</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-save"></i>
+                        {% if 'Edit' in title %}Update Product{% else %}Create Product{% endif %}
+                    </button>
+                    <a href="{% url 'inventory_list' %}" class="btn btn-secondary btn-lg">
+                        <i class="fas fa-times"></i>
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary: #1a1a1a;
+    --secondary: #333333;
+    --accent: #555555;
+    --light: #f0f0f0;
+    --dark: #0a0a0a;
+    --gray: #888888;
+    --success: #2e2e2e;
+    --warning: #3a3a3a;
+    --danger: #4a4a4a;
+    --border: #e0e0e0;
+    --card-bg: #ffffff;
+    --hover: #f5f5f5;
+}
+
+.form-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+}
+
+.form-card {
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    animation: fadeInUp 0.6s ease-out;
+}
+
+.form-header {
+    background-color: var(--dark);
+    color: white;
+    padding: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.header-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+}
+
+.header-icon {
+    width: 60px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.header-text {
+    flex: 1;
+}
+
+.form-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin: 0 0 0.5rem 0;
+    color: white;
+}
+
+.form-subtitle {
+    font-size: 1rem;
+    opacity: 0.9;
+    margin: 0;
+    font-weight: 400;
+}
+
+.btn-back {
+    background-color: var(--primary);
+    border: 1px solid var(--accent);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-back:hover {
+    background-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.form-body {
+    padding: 2rem;
+}
+
+.modern-form {
+    max-width: 100%;
+}
+
+.form-section {
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.form-section:last-of-type {
+    border-bottom: none;
+    margin-bottom: 1rem;
+}
+
+.section-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.section-title::before {
+    content: '';
+    width: 4px;
+    height: 20px;
+    background-color: var(--dark);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--secondary);
+    margin-bottom: 0.75rem;
+    font-size: 0.95rem;
+}
+
+.form-label i {
+    color: var(--accent);
+    width: 16px;
+}
+
+.form-control {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background: white;
+    font-weight: 500;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--dark);
+    box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.1);
+    transform: translateY(-1px);
+}
+
+.form-control::placeholder {
+    color: var(--gray);
+    font-weight: 400;
+}
+
+.form-hint {
+    font-size: 0.875rem;
+    color: var(--gray);
+    margin-top: 0.5rem;
+    font-style: italic;
+}
+
+.error-message {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--danger);
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    font-weight: 500;
+}
+
+/* Stock Input Styles */
+.input-with-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+}
+
+.input-with-actions .form-control {
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.stock-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.btn-stock-action {
+    background: var(--light);
+    border: 1px solid var(--border);
+    color: var(--secondary);
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 0.875rem;
+}
+
+.btn-stock-action:hover {
+    background: var(--hover);
+    border-color: var(--dark);
+    color: var(--dark);
+    transform: scale(1.05);
+}
+
+.btn-stock-action:active {
+    transform: scale(0.95);
+}
+
+/* Alert Indicator */
+.stock-alert-info {
+    margin-top: 1.5rem;
+    padding: 1.5rem;
+    background: var(--light);
+    border: 1px solid var(--border);
+}
+
+.alert-indicator {
+    margin-bottom: 1rem;
+}
+
+.alert-bar {
+    height: 10px;
+    background: var(--border);
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+    position: relative;
+}
+
+.alert-fill {
+    height: 100%;
+    background: var(--dark);
+    width: 33%;
+    transition: all 0.5s ease;
+}
+
+.alert-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--gray);
+    font-weight: 500;
+}
+
+.alert-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--secondary);
+}
+
+.alert-status i {
+    color: var(--accent);
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+}
+
+.btn {
+    padding: 1rem 2rem;
+    border: 1px solid;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: center;
+}
+
+.btn-lg {
+    padding: 1.125rem 2rem;
+    font-size: 1.05rem;
+}
+
+.btn-primary {
+    background-color: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    flex: 2;
+}
+
+.btn-primary:hover {
+    background-color: var(--dark);
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.btn-secondary {
+    background-color: var(--light);
+    color: var(--dark);
+    border-color: var(--border);
+    flex: 1;
+}
+
+.btn-secondary:hover {
+    background-color: var(--hover);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .form-wrapper {
+        padding: 1rem;
+    }
+    
+    .form-header {
+        flex-direction: column;
+        text-align: center;
+        padding: 1.5rem;
+    }
+    
+    .header-content {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .input-with-actions {
+        flex-direction: column;
+    }
+    
+    .stock-actions {
+        flex-direction: row;
+        justify-content: center;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .btn {
+        width: 100%;
+    }
+}
+
+/* Animation */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const currentStockInput = document.getElementById('{{ form.current_stock.id_for_label }}');
+    const minStockInput = document.getElementById('{{ form.min_stock_level.id_for_label }}');
+    const alertIndicator = document.getElementById('alert-level-indicator');
+    const alertStatus = document.getElementById('alert-status');
+
+    // Stock adjustment buttons for current stock
+    document.querySelector('[data-action="decrease"]').addEventListener('click', function() {
+        let value = parseInt(currentStockInput.value) || 0;
+        if (value > 0) {
+            currentStockInput.value = value - 1;
+            updateAlertIndicator();
+        }
+    });
+
+    document.querySelector('[data-action="increase"]').addEventListener('click', function() {
+        let value = parseInt(currentStockInput.value) || 0;
+        currentStockInput.value = value + 1;
+        updateAlertIndicator();
+    });
+
+    // Stock adjustment buttons for minimum stock
+    document.querySelector('[data-action="decrease-min"]').addEventListener('click', function() {
+        let value = parseInt(minStockInput.value) || 0;
+        if (value > 0) {
+            minStockInput.value = value - 1;
+            updateAlertIndicator();
+        }
+    });
+
+    document.querySelector('[data-action="increase-min"]').addEventListener('click', function() {
+        let value = parseInt(minStockInput.value) || 0;
+        minStockInput.value = value + 1;
+        updateAlertIndicator();
+    });
+
+    // Input change handlers
+    currentStockInput.addEventListener('input', updateAlertIndicator);
+    minStockInput.addEventListener('input', updateAlertIndicator);
+
+    function updateAlertIndicator() {
+        const currentStock = parseInt(currentStockInput.value) || 0;
+        const minStock = parseInt(minStockInput.value) || 0;
+        
+        // Update alert indicator position based on min stock
+        const percentage = Math.min((minStock / 30) * 100, 100);
+        alertIndicator.style.width = percentage + '%';
+        
+        // Update status message
+        let statusText, statusClass, icon;
+        
+        if (minStock === 0) {
+            statusText = 'Set minimum stock level to enable alerts';
+            statusClass = 'info';
+            icon = 'fas fa-info-circle';
+        } else if (currentStock < minStock) {
+            statusText = 'CRITICAL: Current stock is below minimum level!';
+            statusClass = 'critical';
+            icon = 'fas fa-exclamation-triangle';
+        } else if (currentStock <= minStock * 1.5) {
+            statusText = 'WARNING: Stock is approaching minimum level';
+            statusClass = 'warning';
+            icon = 'fas fa-exclamation-circle';
+        } else {
+            statusText = 'Stock level is safe';
+            statusClass = 'safe';
+            icon = 'fas fa-check-circle';
+        }
+        
+        alertStatus.innerHTML = `<i class="${icon}"></i><span>${statusText}</span>`;
+        alertStatus.className = `alert-status status-${statusClass}`;
+        
+        // Update indicator color
+        alertIndicator.style.background = getComputedStyle(document.documentElement).getPropertyValue('--dark');
+    }
+
+    // Form validation
+    const form = document.querySelector('.modern-form');
+    form.addEventListener('submit', function(e) {
+        const currentStock = parseInt(currentStockInput.value) || 0;
+        const minStock = parseInt(minStockInput.value) || 0;
+        
+        if (currentStock < 0 || minStock < 0) {
+            e.preventDefault();
+            alert('Stock levels cannot be negative.');
+            return;
+        }
+        
+        if (minStock === 0) {
+            e.preventDefault();
+            alert('Please set a minimum stock level for inventory alerts.');
+            minStockInput.focus();
+            return;
+        }
+    });
+
+    // Initialize alert indicator
+    updateAlertIndicator();
+});
+
+// Add status color classes
+const style = document.createElement('style');
+style.textContent = `
+    .status-critical { color: var(--danger); font-weight: 600; }
+    .status-warning { color: var(--warning); font-weight: 600; }
+    .status-safe { color: var(--success); }
+    .status-info { color: var(--gray); }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

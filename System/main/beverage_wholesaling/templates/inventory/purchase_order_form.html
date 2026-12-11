@@ -1,0 +1,1075 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="form-wrapper">
+    <div class="form-card">
+        <div class="form-header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <i class="fas fa-file-invoice"></i>
+                </div>
+                <div class="header-text">
+                    <h1 class="form-title">{{ title }}</h1>
+                    <p class="form-subtitle">Create purchase order with competitive quotes from 3 suppliers</p>
+                </div>
+            </div>
+            <a href="{% url 'purchase_order_list' %}" class="btn btn-back">
+                <i class="fas fa-arrow-left"></i>
+                Back to Purchase Orders
+            </a>
+        </div>
+
+        <div class="form-body">
+            <form method="post" id="purchase-order-form" class="modern-form">
+                {% csrf_token %}
+                
+                <!-- Canvas 1: Requisition Details -->
+                <div class="form-section canvas-section">
+                    <h3 class="section-title">
+                        <i class="fas fa-clipboard-list"></i>
+                        Canvas 1: Requisition Details
+                    </h3>
+                    
+                    {% if initial_requisition %}
+                    <div class="requisition-info">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <label>Requisition ID:</label>
+                                <span class="info-value">REQ{{ initial_requisition.regulation_id|stringformat:"03d" }}</span>
+                            </div>
+                            <div class="info-item">
+                                <label>Branch:</label>
+                                <span class="info-value">{{ initial_requisition.branch.branch_name }}</span>
+                            </div>
+                            <div class="info-item">
+                                <label>Requested By:</label>
+                                <span class="info-value">{{ initial_requisition.requested_by.get_full_name|default:initial_requisition.requested_by.username }}</span>
+                            </div>
+                            <div class="info-item">
+                                <label>Date Needed:</label>
+                                <span class="info-value">{{ initial_requisition.date_needed|date:"M d, Y" }}</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Display requisition items -->
+                        <div class="requisition-items">
+                            <h4>Requested Items</h4>
+                            <div class="items-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Product</th>
+                                            <th>Category</th>
+                                            <th>Requested Quantity</th>
+                                            <th>Estimated Price</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in initial_requisition.resolutiontfem_set.all %}
+                                        <tr>
+                                            <td>{{ item.product.product_name }}</td>
+                                            <td>{{ item.product.category }}</td>
+                                            <td>{{ item.quantity }}</td>
+                                            <td>$<span class="estimated-price" data-product="{{ item.product.product_id }}">0.00</span></td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Canvas 2: Supplier Quotes -->
+                <div class="form-section canvas-section">
+                    <h3 class="section-title">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                        Canvas 2: Supplier Quotes (3 Suppliers)
+                    </h3>
+                    
+                    <div class="canvas-description">
+                        <p>Get quotes from 3 different suppliers for competitive pricing. Select the best quote.</p>
+                    </div>
+                    
+                    <div class="supplier-canvasses">
+                        <!-- Supplier 1 Quote -->
+                        <div class="supplier-canvas">
+                            <div class="canvas-header">
+                                <h4>Supplier 1 Quote</h4>
+                                <span class="canvas-number">#1</span>
+                            </div>
+                            <div class="canvas-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-building"></i>
+                                            Supplier *
+                                        </label>
+                                        <select name="supplier_1" class="form-control supplier-select" required>
+                                            <option value="">Select supplier...</option>
+                                            {% for supplier in suppliers %}
+                                            <option value="{{ supplier.supplier_id }}">{{ supplier.supplier_name }} (Rating: {{ supplier.rating }}/5)</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-dollar-sign"></i>
+                                            Quote Amount *
+                                        </label>
+                                        <input type="number" name="quote_amount_1" class="form-control quote-amount" min="0" step="0.01" required placeholder="Enter quote amount">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-sticky-note"></i>
+                                        Quote Notes
+                                    </label>
+                                    <textarea name="quote_notes_1" class="form-control" rows="2" placeholder="Enter any notes about this quote"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Supplier 2 Quote -->
+                        <div class="supplier-canvas">
+                            <div class="canvas-header">
+                                <h4>Supplier 2 Quote</h4>
+                                <span class="canvas-number">#2</span>
+                            </div>
+                            <div class="canvas-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-building"></i>
+                                            Supplier *
+                                        </label>
+                                        <select name="supplier_2" class="form-control supplier-select" required>
+                                            <option value="">Select supplier...</option>
+                                            {% for supplier in suppliers %}
+                                            <option value="{{ supplier.supplier_id }}">{{ supplier.supplier_name }} (Rating: {{ supplier.rating }}/5)</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-dollar-sign"></i>
+                                            Quote Amount *
+                                        </label>
+                                        <input type="number" name="quote_amount_2" class="form-control quote-amount" min="0" step="0.01" required placeholder="Enter quote amount">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-sticky-note"></i>
+                                        Quote Notes
+                                    </label>
+                                    <textarea name="quote_notes_2" class="form-control" rows="2" placeholder="Enter any notes about this quote"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Supplier 3 Quote -->
+                        <div class="supplier-canvas">
+                            <div class="canvas-header">
+                                <h4>Supplier 3 Quote</h4>
+                                <span class="canvas-number">#3</span>
+                            </div>
+                            <div class="canvas-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-building"></i>
+                                            Supplier *
+                                        </label>
+                                        <select name="supplier_3" class="form-control supplier-select" required>
+                                            <option value="">Select supplier...</option>
+                                            {% for supplier in suppliers %}
+                                            <option value="{{ supplier.supplier_id }}">{{ supplier.supplier_name }} (Rating: {{ supplier.rating }}/5)</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <i class="fas fa-dollar-sign"></i>
+                                            Quote Amount *
+                                        </label>
+                                        <input type="number" name="quote_amount_3" class="form-control quote-amount" min="0" step="0.01" required placeholder="Enter quote amount">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">
+                                        <i class="fas fa-sticky-note"></i>
+                                        Quote Notes
+                                    </label>
+                                    <textarea name="quote_notes_3" class="form-control" rows="2" placeholder="Enter any notes about this quote"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="quote-comparison">
+                        <h4>Quote Comparison</h4>
+                        <div class="comparison-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Supplier</th>
+                                        <th>Quote Amount</th>
+                                        <th>Select Best Quote</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="quote-row" data-quote="1">
+                                        <td><span class="supplier-name">Not Selected</span></td>
+                                        <td><span class="quote-amount-display">$0.00</span></td>
+                                        <td><input type="radio" name="selected_quote" value="1" class="quote-selector"></td>
+                                    </tr>
+                                    <tr class="quote-row" data-quote="2">
+                                        <td><span class="supplier-name">Not Selected</span></td>
+                                        <td><span class="quote-amount-display">$0.00</span></td>
+                                        <td><input type="radio" name="selected_quote" value="2" class="quote-selector"></td>
+                                    </tr>
+                                    <tr class="quote-row" data-quote="3">
+                                        <td><span class="supplier-name">Not Selected</span></td>
+                                        <td><span class="quote-amount-display">$0.00</span></td>
+                                        <td><input type="radio" name="selected_quote" value="3" class="quote-selector"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas 3: Purchase Order Details -->
+                <div class="form-section canvas-section">
+                    <div class="section-header">
+                        <h3 class="section-title">
+                            <i class="fas fa-check-circle"></i>
+                            Canvas 3: Purchase Order Finalization
+                        </h3>
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="{{ form.expected_delivery.id_for_label }}" class="form-label">
+                                <i class="fas fa-calendar-alt"></i>
+                                Expected Delivery Date *
+                            </label>
+                            {{ form.expected_delivery }}
+                            {% if form.expected_delivery.errors %}
+                            <div class="error-message">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ form.expected_delivery.errors }}
+                            </div>
+                            {% endif %}
+                            <div class="form-hint">When the items are expected to arrive</div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">
+                                <i class="fas fa-dollar-sign"></i>
+                                Selected Quote Amount
+                            </label>
+                            <input type="text" id="selected-quote-amount" class="form-control" readonly value="$0.00">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.notes.id_for_label }}" class="form-label">
+                            <i class="fas fa-sticky-note"></i>
+                            Purchase Order Notes
+                        </label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.notes.errors }}
+                        </div>
+                        {% endif %}
+                        <div class="form-hint">Add any special instructions or comments for this purchase order</div>
+                    </div>
+                    
+                    <div class="order-summary">
+                        <h4>Order Summary</h4>
+                        <div class="summary-content">
+                            <div class="summary-item">
+                                <span>Selected Supplier:</span>
+                                <span id="selected-supplier-summary">Not Selected</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Total Quote Amount:</span>
+                                <span id="total-quote-summary">$0.00</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Expected Delivery:</span>
+                                <span id="delivery-summary">Not Set</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-paper-plane"></i>
+                        Create Purchase Order with Quotes
+                    </button>
+                    <a href="{% url 'purchase_order_list' %}" class="btn btn-secondary btn-lg">
+                        <i class="fas fa-times"></i>
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary: #1a1a1a;
+    --secondary: #333333;
+    --accent: #555555;
+    --light: #f0f0f0;
+    --dark: #0a0a0a;
+    --gray: #888888;
+    --success: #2e2e2e;
+    --warning: #3a3a3a;
+    --danger: #4a4a4a;
+    --border: #e0e0e0;
+    --card-bg: #ffffff;
+    --hover: #f5f5f5;
+}
+
+.form-wrapper {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+}
+
+.form-card {
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    animation: fadeInUp 0.6s ease-out;
+}
+
+.form-header {
+    background-color: var(--dark);
+    color: white;
+    padding: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.header-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+}
+
+.header-icon {
+    width: 60px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.header-text {
+    flex: 1;
+}
+
+.form-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin: 0 0 0.5rem 0;
+    color: white;
+}
+
+.form-subtitle {
+    font-size: 1rem;
+    opacity: 0.9;
+    margin: 0;
+    font-weight: 400;
+}
+
+.btn-back {
+    background-color: var(--primary);
+    border: 1px solid var(--accent);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-back:hover {
+    background-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.form-body {
+    padding: 2rem;
+}
+
+.modern-form {
+    max-width: 100%;
+}
+
+.form-section {
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.form-section:last-of-type {
+    border-bottom: none;
+    margin-bottom: 1rem;
+}
+
+.canvas-section {
+    background: var(--light);
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+}
+
+.canvas-section .section-title {
+    color: var(--dark);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.canvas-description {
+    background: white;
+    padding: 1rem;
+    border-radius: 6px;
+    margin-bottom: 1.5rem;
+    border-left: 4px solid var(--primary);
+}
+
+.canvas-description p {
+    margin: 0;
+    color: var(--dark);
+    font-weight: 500;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+/* Requisition Info */
+.requisition-info {
+    background: white;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.info-item label {
+    font-weight: 600;
+    color: var(--gray);
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.info-value {
+    font-weight: 500;
+    color: var(--dark);
+}
+
+.requisition-items h4 {
+    color: var(--dark);
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.items-table {
+    overflow-x: auto;
+}
+
+.items-table table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+
+.items-table th {
+    background: var(--light);
+    padding: 0.75rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border: 1px solid var(--border);
+}
+
+.items-table td {
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+}
+
+.items-table tr:nth-child(even) {
+    background: var(--hover);
+}
+
+/* Supplier Canvasses */
+.supplier-canvasses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.supplier-canvas {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.supplier-canvas:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.canvas-header {
+    background: var(--primary);
+    color: white;
+    padding: 1rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.canvas-header h4 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.canvas-number {
+    background: rgba(255, 255, 255, 0.2);
+    padding: 0.25rem 0.75rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.canvas-body {
+    padding: 1.5rem;
+}
+
+/* Form Grid */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--secondary);
+    margin-bottom: 0.75rem;
+    font-size: 0.95rem;
+}
+
+.form-label i {
+    color: var(--accent);
+    width: 16px;
+}
+
+.form-control {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background: white;
+    font-weight: 500;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--dark);
+    box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.1);
+    transform: translateY(-1px);
+}
+
+.form-control::placeholder {
+    color: var(--gray);
+    font-weight: 400;
+}
+
+.form-hint {
+    font-size: 0.875rem;
+    color: var(--gray);
+    margin-top: 0.5rem;
+    font-style: italic;
+}
+
+.error-message {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--danger);
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    font-weight: 500;
+}
+
+/* Quote Comparison */
+.quote-comparison {
+    background: white;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.quote-comparison h4 {
+    color: var(--dark);
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.comparison-table {
+    overflow-x: auto;
+}
+
+.comparison-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.comparison-table th {
+    background: var(--light);
+    padding: 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border: 1px solid var(--border);
+}
+
+.comparison-table td {
+    padding: 1rem;
+    border: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.quote-row {
+    transition: all 0.3s ease;
+}
+
+.quote-row:hover {
+    background: var(--hover);
+}
+
+.quote-row.selected {
+    background: #f0f9ff;
+    border-left: 4px solid var(--primary);
+}
+
+.quote-selector {
+    transform: scale(1.2);
+    cursor: pointer;
+}
+
+/* Order Summary */
+.order-summary {
+    background: white;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-top: 1.5rem;
+}
+
+.order-summary h4 {
+    color: var(--dark);
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.summary-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.summary-item {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    background: var(--light);
+    border-radius: 6px;
+}
+
+.summary-item span:first-child {
+    font-weight: 600;
+    color: var(--gray);
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.summary-item span:last-child {
+    font-weight: 500;
+    color: var(--dark);
+    font-size: 1.1rem;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+}
+
+.btn {
+    padding: 1rem 2rem;
+    border: 1px solid;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: center;
+}
+
+.btn-lg {
+    padding: 1.125rem 2rem;
+    font-size: 1.05rem;
+}
+
+.btn-primary {
+    background-color: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    flex: 2;
+}
+
+.btn-primary:hover {
+    background-color: var(--dark);
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.btn-secondary {
+    background-color: var(--light);
+    color: var(--dark);
+    border-color: var(--border);
+    flex: 1;
+}
+
+.btn-secondary:hover {
+    background-color: var(--hover);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+    .supplier-canvasses {
+        grid-template-columns: 1fr;
+    }
+    
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .form-wrapper {
+        padding: 1rem;
+    }
+    
+    .form-header {
+        flex-direction: column;
+        text-align: center;
+        padding: 1.5rem;
+    }
+    
+    .header-content {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .section-header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: flex-start;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .btn {
+        width: 100%;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .summary-content {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Animation */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Best quote highlight */
+.best-quote {
+    border: 2px solid #4CAF50 !important;
+    background: #f8fff8 !important;
+}
+
+.best-quote .canvas-header {
+    background: #4CAF50 !important;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Store supplier data for lookup
+    const suppliers = JSON.parse(document.getElementById('suppliers-data').textContent);
+    
+    // Update quote comparison table
+    function updateQuoteComparison() {
+        for (let i = 1; i <= 3; i++) {
+            const supplierSelect = document.querySelector(`select[name="supplier_${i}"]`);
+            const quoteAmount = document.querySelector(`input[name="quote_amount_${i}"]`);
+            const row = document.querySelector(`.quote-row[data-quote="${i}"]`);
+            
+            if (supplierSelect.value && quoteAmount.value) {
+                const supplierId = supplierSelect.value;
+                const supplierName = suppliers[supplierId] ? suppliers[supplierId].name : 'Unknown Supplier';
+                const amount = parseFloat(quoteAmount.value).toFixed(2);
+                
+                row.querySelector('.supplier-name').textContent = supplierName;
+                row.querySelector('.quote-amount-display').textContent = '$' + amount;
+                
+                // Highlight best quote (lowest amount)
+                highlightBestQuote();
+            } else {
+                row.querySelector('.supplier-name').textContent = 'Not Selected';
+                row.querySelector('.quote-amount-display').textContent = '$0.00';
+            }
+        }
+        
+        updateOrderSummary();
+    }
+    
+    // Highlight the best quote (lowest amount)
+    function highlightBestQuote() {
+        let bestQuote = null;
+        let bestAmount = Infinity;
+        
+        for (let i = 1; i <= 3; i++) {
+            const quoteAmount = document.querySelector(`input[name="quote_amount_${i}"]`);
+            const canvas = document.querySelector(`.supplier-canvas:nth-child(${i})`);
+            
+            if (quoteAmount.value && parseFloat(quoteAmount.value) < bestAmount) {
+                bestAmount = parseFloat(quoteAmount.value);
+                bestQuote = i;
+            }
+            
+            // Remove highlight from all canvasses
+            if (canvas) {
+                canvas.classList.remove('best-quote');
+            }
+        }
+        
+        // Add highlight to best quote canvas
+        if (bestQuote) {
+            const bestCanvas = document.querySelector(`.supplier-canvas:nth-child(${bestQuote})`);
+            if (bestCanvas) {
+                bestCanvas.classList.add('best-quote');
+            }
+            
+            // Auto-select best quote in comparison table
+            const radioBtn = document.querySelector(`.quote-selector[value="${bestQuote}"]`);
+            if (radioBtn && !document.querySelector('.quote-selector:checked')) {
+                radioBtn.checked = true;
+            }
+        }
+    }
+    
+    // Update order summary
+    function updateOrderSummary() {
+        const selectedRadio = document.querySelector('.quote-selector:checked');
+        if (selectedRadio) {
+            const quoteNumber = selectedRadio.value;
+            const supplierSelect = document.querySelector(`select[name="supplier_${quoteNumber}"]`);
+            const quoteAmount = document.querySelector(`input[name="quote_amount_${quoteNumber}"]`);
+            const expectedDelivery = document.querySelector('input[name="expected_delivery"]');
+            
+            if (supplierSelect.value && suppliers[supplierSelect.value]) {
+                document.getElementById('selected-supplier-summary').textContent = suppliers[supplierSelect.value].name;
+            }
+            
+            if (quoteAmount.value) {
+                const amount = parseFloat(quoteAmount.value).toFixed(2);
+                document.getElementById('total-quote-summary').textContent = '$' + amount;
+                document.getElementById('selected-quote-amount').value = '$' + amount;
+            }
+            
+            if (expectedDelivery.value) {
+                document.getElementById('delivery-summary').textContent = formatDate(expectedDelivery.value);
+            }
+        }
+    }
+    
+    // Format date for display
+    function formatDate(dateString) {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+        });
+    }
+    
+    // Event listeners for supplier selects and quote amounts
+    for (let i = 1; i <= 3; i++) {
+        const supplierSelect = document.querySelector(`select[name="supplier_${i}"]`);
+        const quoteAmount = document.querySelector(`input[name="quote_amount_${i}"]`);
+        
+        if (supplierSelect) {
+            supplierSelect.addEventListener('change', updateQuoteComparison);
+        }
+        
+        if (quoteAmount) {
+            quoteAmount.addEventListener('input', updateQuoteComparison);
+        }
+    }
+    
+    // Event listener for quote selection
+    document.querySelectorAll('.quote-selector').forEach(radio => {
+        radio.addEventListener('change', updateOrderSummary);
+    });
+    
+    // Event listener for expected delivery date
+    const expectedDelivery = document.querySelector('input[name="expected_delivery"]');
+    if (expectedDelivery) {
+        expectedDelivery.addEventListener('change', updateOrderSummary);
+    }
+    
+    // Form validation
+    document.getElementById('purchase-order-form').addEventListener('submit', function(e) {
+        let hasErrors = false;
+        
+        // Check all 3 suppliers are different
+        const suppliers = [];
+        for (let i = 1; i <= 3; i++) {
+            const supplier = document.querySelector(`select[name="supplier_${i}"]`);
+            if (supplier.value) {
+                if (suppliers.includes(supplier.value)) {
+                    alert('Error: Each supplier must be unique. Please select different suppliers for each quote.');
+                    supplier.style.borderColor = 'red';
+                    hasErrors = true;
+                } else {
+                    suppliers.push(supplier.value);
+                }
+            }
+        }
+        
+        // Check at least one quote is selected
+        const selectedQuote = document.querySelector('.quote-selector:checked');
+        if (!selectedQuote) {
+            alert('Please select the best quote from the comparison table.');
+            hasErrors = true;
+        }
+        
+        // Check all required fields are filled
+        for (let i = 1; i <= 3; i++) {
+            const supplier = document.querySelector(`select[name="supplier_${i}"]`);
+            const amount = document.querySelector(`input[name="quote_amount_${i}"]`);
+            
+            if (!supplier.value) {
+                supplier.style.borderColor = 'red';
+                hasErrors = true;
+            }
+            
+            if (!amount.value || parseFloat(amount.value) <= 0) {
+                amount.style.borderColor = 'red';
+                hasErrors = true;
+            }
+        }
+        
+        if (hasErrors) {
+            e.preventDefault();
+            alert('Please correct the errors in the form before submitting.');
+            return;
+        }
+    });
+    
+    // Initial update
+    updateQuoteComparison();
+});
+
+// Add CSS for selected quote row
+const style = document.createElement('style');
+style.textContent = `
+    .quote-row.selected td {
+        background-color: #f0f9ff !important;
+        border-left: 4px solid var(--primary) !important;
+    }
+    
+    input[type="radio"]:checked + .quote-row {
+        background-color: #f0f9ff !important;
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

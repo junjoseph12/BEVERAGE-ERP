@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Beverage Warehouse Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #1a1a1a;
+            --secondary: #333333;
+            --accent: #555555;
+            --light: #f0f0f0;
+            --dark: #0a0a0a;
+            --gray: #888888;
+            --success: #2e2e2e;
+            --warning: #3a3a3a;
+            --danger: #4a4a4a;
+            --border: #e0e0e0;
+            --card-bg: #ffffff;
+            --hover: #f5f5f5;
+        }
+
+        body {
+            background-color: var(--dark);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-container {
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+            padding: 40px;
+            border: 1px solid var(--border);
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo i {
+            font-size: 3rem;
+            color: var(--dark);
+            margin-bottom: 15px;
+        }
+
+        .logo h1 {
+            color: var(--dark);
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid var(--border);
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--dark);
+            box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 1rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--dark);
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-secondary {
+            background-color: var(--light);
+            color: var(--dark);
+            border-color: var(--border);
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--hover);
+        }
+
+        .messages {
+            margin-bottom: 20px;
+        }
+
+        .alert {
+            padding: 12px;
+            margin-bottom: 10px;
+            font-weight: 500;
+            border: 1px solid;
+        }
+
+        .alert-success {
+            background-color: #f0f0f0;
+            color: #333;
+            border-color: #ccc;
+        }
+
+        .alert-error {
+            background-color: #f8f8f8;
+            color: #666;
+            border-color: #ddd;
+        }
+
+        .login-footer {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--dark);
+        }
+
+        .login-footer a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .login-footer a:hover {
+            text-decoration: underline;
+        }
+
+        .role-info {
+            background-color: var(--light);
+            padding: 15px;
+            margin-top: 20px;
+            border-left: 4px solid var(--primary);
+            border: 1px solid var(--border);
+        }
+
+        .role-info h3 {
+            color: var(--secondary);
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+
+        .role-info ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .role-info li {
+            padding: 5px 0;
+            color: var(--dark);
+            font-size: 0.9rem;
+        }
+
+        .role-info li i {
+            color: var(--success);
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="logo">
+            <i class="fas fa-warehouse"></i>
+            <h1>Beverage Warehouse Management</h1>
+        </div>
+
+        
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                {{ form.username }}
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                {{ form.password }}
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </button>
+        </form>
+
+        <div class="login-footer">
+            <p>Don't have an account? <a href="{% url 'register' %}">Register here</a></p>
+        </div>
+
+        <div class="role-info">
+            <h3>Role-Based Access:</h3>
+            <ul>
+                <li><i class="fas fa-user"></i> <strong>Staff:</strong> Create requisitions, view own requests</li>
+                <li><i class="fas fa-warehouse"></i> <strong>Warehouse Staff:</strong> Review requisitions, manage inventory</li>
+                <li><i class="fas fa-shopping-cart"></i> <strong>Purchasing Officer:</strong> Create purchase orders, manage suppliers</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Add focus effects to form fields
+        document.addEventListener('DOMContentLoaded', function() {
+            const formControls = document.querySelectorAll('.form-control');
+            formControls.forEach(control => {
+                control.addEventListener('focus', function() {
+                    this.parentElement.classList.add('focused');
+                });
+                control.addEventListener('blur', function() {
+                    this.parentElement.classList.remove('focused');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

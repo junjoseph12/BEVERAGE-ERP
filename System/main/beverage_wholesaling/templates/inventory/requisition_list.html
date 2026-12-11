@@ -1,0 +1,788 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            {% if template_title %}
+                {{ template_title }}
+            {% else %}
+                Requisitions Management
+            {% endif %}
+        </h2>
+        
+        <!-- Status Filter for Staff -->
+        {% if user.role == 'staff' %}
+        <div class="filter-buttons">
+            <button class="btn btn-outline {% if request.GET.status == None or request.GET.status == 'all' %}active{% endif %}" 
+                    onclick="filterRequisitions('all')">All ({{ status_counts.all }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'pending' %}active{% endif %}" 
+                    onclick="filterRequisitions('pending')">Pending ({{ status_counts.pending }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'approved' %}active{% endif %}" 
+                    onclick="filterRequisitions('approved')">Approved ({{ status_counts.approved }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'rejected' %}active{% endif %}" 
+                    onclick="filterRequisitions('rejected')">Rejected ({{ status_counts.rejected }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'forwarded' %}active{% endif %}" 
+                    onclick="filterRequisitions('forwarded')">Forwarded ({{ status_counts.forwarded }})</button>
+        </div>
+        {% endif %}
+        
+        <!-- Status Filter for Warehouse -->
+        {% if user.role == 'warehouse' %}
+        <div class="filter-buttons">
+            <button class="btn btn-outline {% if request.GET.status == None or request.GET.status == 'all' %}active{% endif %}" 
+                    onclick="filterRequisitions('all')">All ({{ status_counts.all }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'pending' %}active{% endif %}" 
+                    onclick="filterRequisitions('pending')">Pending ({{ status_counts.pending }})</button>
+            <button class="btn btn-outline {% if request.GET.status == 'under_review' %}active{% endif %}" 
+                    onclick="filterRequisitions('under_review')">Under Review ({{ status_counts.under_review }})</button>
+        </div>
+        {% endif %}
+        
+        {% if user.role == 'staff' %}
+        <a href="{% url 'requisition_add' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> New Requisition
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Requisition ID</th>
+                    <th>Branch</th>
+                    <th>Requested By</th>
+                    <th>Items Count</th>
+                    <th>Total Quantity</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                    <th>Date Needed</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for requisition in requisitions %}
+                <tr>
+                    <td><strong>REQ{{ requisition.regulation_id|stringformat:"03d" }}</strong></td>
+                    <td>{{ requisition.branch.branch_name }}</td>
+                    <td>{{ requisition.requested_by.get_full_name|default:requisition.requested_by.username }}</td>
+                    <td>{{ requisition.items_count }}</td>
+                    <td>{{ requisition.total_quantity }}</td>
+                    <td>
+                        <span class="status status-{{ requisition.status }}">
+                            {{ requisition.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ requisition.created_at|date:"M d, Y" }}</td>
+                    <td>{{ requisition.date_needed|date:"M d, Y" }}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <!-- View button for all users -->
+                            <button class="action-btn action-view" onclick="viewRequisition('{{ requisition.regulation_id }}')" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            
+                            {% if requisition.status == 'pending' and user.role == 'warehouse' %}
+                            <button class="action-btn action-review" onclick="openReviewModal('{{ requisition.regulation_id }}')" title="Review Requisition">
+                                <i class="fas fa-clipboard-check"></i>
+                            </button>
+                            {% endif %}
+                            {% if requisition.status == 'forwarded' and user.role == 'purchasing' %}
+                            <button class="action-btn action-edit" onclick="createPOFromRequisition('{{ requisition.regulation_id }}')" title="Create Purchase Order">
+                                <i class="fas fa-file-invoice"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="empty-state">
+                        <div class="empty-content">
+                            <i class="fas fa-clipboard-list"></i>
+                            <h3>No Requisitions Found</h3>
+                            <p>
+                                {% if user.role == 'staff' %}
+                                You haven't created any requisitions yet.
+                                {% elif user.role == 'warehouse' %}
+                                There are no requisitions pending review.
+                                {% elif user.role == 'purchasing' %}
+                                There are no requisitions forwarded for purchasing.
+                                {% else %}
+                                No requisitions available.
+                                {% endif %}
+                            </p>
+                            {% if user.role == 'staff' %}
+                            <a href="{% url 'requisition_add' %}" class="btn btn-primary">
+                                <i class="fas fa-plus"></i> Create First Requisition
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if requisitions.has_other_pages %}
+    <div class="card-footer">
+        <div class="pagination">
+            {% if requisitions.has_previous %}
+            <a href="?page=1{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}" class="page-link first">First</a>
+            <a href="?page={{ requisitions.previous_page_number }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}" class="page-link prev">Previous</a>
+            {% endif %}
+
+            {% for num in requisitions.paginator.page_range %}
+                {% if requisitions.number == num %}
+                <span class="page-link current">{{ num }}</span>
+                {% elif num > requisitions.number|add:'-3' and num < requisitions.number|add:'3' %}
+                <a href="?page={{ num }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}" class="page-link">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if requisitions.has_next %}
+            <a href="?page={{ requisitions.next_page_number }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}" class="page-link next">Next</a>
+            <a href="?page={{ requisitions.paginator.num_pages }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}" class="page-link last">Last</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- View Modal -->
+<div id="viewModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Requisition Details</h3>
+            <span class="close" onclick="closeViewModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="viewModalBody">
+            <!-- Content will be loaded via AJAX -->
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeViewModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Review Modal -->
+<div id="reviewModal" class="modal">
+    <div class="modal-content large-modal">
+        <div class="modal-header">
+            <h3>Review Requisition</h3>
+            <span class="close" onclick="closeReviewModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="reviewModalBody">
+            <!-- Content will be loaded via AJAX -->
+        </div>
+    </div>
+</div>
+
+<style>
+/* Filter Buttons */
+.filter-buttons {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.btn-outline {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--dark);
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+}
+
+.btn-outline:hover {
+    background: var(--hover);
+    border-color: var(--primary);
+}
+
+.btn-outline.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+/* Status Styles */
+.status {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.status-pending {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-approved {
+    background-color: #d4edda;
+    color: #155724;
+    border-color: #c3e6cb;
+}
+
+.status-rejected {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-color: #f5c6cb;
+}
+
+.status-forwarded {
+    background-color: #d1ecf1;
+    color: #0c5460;
+    border-color: #bee5eb;
+}
+
+.status-under_review {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-issued {
+    background-color: #e2e3e5;
+    color: #383d41;
+    border-color: #d6d8db;
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.action-btn {
+    width: 35px;
+    height: 35px;
+    border: 1px solid;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+    background-color: white;
+}
+
+.action-view {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.action-view:hover {
+    background: var(--dark);
+    transform: translateY(-1px);
+}
+
+.action-review {
+    background: #ffc107;
+    color: white;
+    border-color: #ffc107;
+}
+
+.action-review:hover {
+    background: #e0a800;
+    transform: translateY(-1px);
+}
+
+.action-edit {
+    background: #28a745;
+    color: white;
+    border-color: #28a745;
+}
+
+.action-edit:hover {
+    background: #218838;
+    transform: translateY(-1px);
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px !important;
+}
+
+.empty-content {
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.empty-content i {
+    font-size: 4rem;
+    color: var(--gray);
+    margin-bottom: 20px;
+    opacity: 0.5;
+}
+
+.empty-content h3 {
+    color: var(--dark);
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.empty-content p {
+    color: var(--gray);
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+/* Pagination */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 20px;
+}
+
+.page-link {
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    text-decoration: none;
+    color: var(--primary);
+    font-weight: 500;
+    transition: all 0.3s ease;
+    background: white;
+}
+
+.page-link:hover {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.page-link.current {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.page-link.first,
+.page-link.last,
+.page-link.prev,
+.page-link.next {
+    font-weight: 600;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: white;
+    margin: 5% auto;
+    padding: 0;
+    border-radius: 8px;
+    width: 80%;
+    max-width: 700px;
+    border: 1px solid var(--border);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.large-modal {
+    max-width: 900px;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    border-bottom: 1px solid var(--border);
+    background: var(--dark);
+    color: white;
+    border-radius: 8px 8px 0 0;
+}
+
+.modal-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.close {
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: color 0.3s;
+    line-height: 1;
+}
+
+.close:hover {
+    color: var(--light);
+}
+
+.modal-body {
+    padding: 25px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.modal-footer {
+    padding: 20px 25px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* Loading Spinner */
+.loading-spinner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px;
+    min-height: 200px;
+}
+
+.spinner {
+    border: 4px solid var(--light);
+    border-top: 4px solid var(--primary);
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Table Styles */
+.table-container {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border: 1px solid var(--border);
+}
+
+th {
+    background: var(--light);
+    padding: 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border-bottom: 1px solid var(--border);
+}
+
+td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+tr:hover {
+    background: var(--hover);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .table-container {
+        overflow-x: auto;
+    }
+    
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
+    
+    .large-modal {
+        width: 95%;
+    }
+    
+    .modal-header {
+        padding: 15px 20px;
+    }
+    
+    .modal-body {
+        padding: 20px;
+    }
+    
+    .filter-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+        gap: 5px;
+    }
+    
+    .action-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 0.8rem;
+    }
+    
+    .pagination {
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    
+    .page-link {
+        padding: 6px 12px;
+        font-size: 0.875rem;
+    }
+    
+    table {
+        min-width: 800px;
+    }
+}
+</style>
+
+<script>
+// Filter functionality for staff and warehouse
+function filterRequisitions(status) {
+    const url = new URL(window.location.href);
+    if (status === 'all') {
+        url.searchParams.delete('status');
+    } else {
+        url.searchParams.set('status', status);
+    }
+    url.searchParams.delete('page'); // Reset to first page
+    window.location.href = url.toString();
+}
+
+// View Modal Functions
+function viewRequisition(requisitionId) {
+    const modal = document.getElementById('viewModal');
+    const modalBody = document.getElementById('viewModalBody');
+    
+    // Show loading spinner
+    modalBody.innerHTML = `
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px; color: var(--gray);">Loading requisition details...</p>
+        </div>
+    `;
+    
+    modal.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+    
+    // Load actual content via AJAX
+    fetch(`/api/requisition/${requisitionId}/modal-view/`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.text();
+        })
+        .then(html => {
+            modalBody.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error loading requisition view:', error);
+            modalBody.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--danger); margin-bottom: 20px;"></i>
+                    <h4 style="color: var(--dark); margin-bottom: 15px;">Error Loading Details</h4>
+                    <p style="color: var(--gray); margin-bottom: 20px;">Failed to load requisition details. Please try again.</p>
+                    <button class="btn btn-primary" onclick="viewRequisition('${requisitionId}')">Retry</button>
+                </div>
+            `;
+        });
+}
+
+function closeViewModal() {
+    document.getElementById('viewModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+// Review Modal Functions
+function openReviewModal(requisitionId) {
+    const modal = document.getElementById('reviewModal');
+    const modalBody = document.getElementById('reviewModalBody');
+    
+    // Show loading spinner
+    modalBody.innerHTML = `
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px; color: var(--gray);">Loading review form...</p>
+        </div>
+    `;
+    
+    modal.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+    
+    // Load actual content via AJAX
+    fetch(`/api/requisition/${requisitionId}/modal-review/`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.text();
+        })
+        .then(html => {
+            modalBody.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error loading review modal:', error);
+            modalBody.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--danger); margin-bottom: 20px;"></i>
+                    <h4 style="color: var(--dark); margin-bottom: 15px;">Error Loading Review</h4>
+                    <p style="color: var(--gray); margin-bottom: 20px;">Failed to load review form. Please try again.</p>
+                    <button class="btn btn-primary" onclick="openReviewModal('${requisitionId}')">Retry</button>
+                </div>
+            `;
+        });
+}
+
+function closeReviewModal() {
+    document.getElementById('reviewModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+// Existing functions
+function createNewRequisition() {
+    window.location.href = "{% url 'requisition_add' %}";
+}
+
+function createPOFromRequisition(requisitionId) {
+    showToast(`Creating purchase order from requisition REQ${requisitionId.toString().padStart(3, '0')}`, 'info');
+    window.location.href = `{% url 'purchase_order_add' %}?requisition=${requisitionId}`;
+}
+
+// Toast notification function
+function showToast(message, type = 'info') {
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `
+        <div class="toast-content">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `;
+    
+    // Add to page
+    document.body.appendChild(toast);
+    
+    // Show toast
+    setTimeout(() => toast.classList.add('show'), 100);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 300);
+    }, 3000);
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    const viewModal = document.getElementById('viewModal');
+    const reviewModal = document.getElementById('reviewModal');
+    
+    if (event.target == viewModal) {
+        closeViewModal();
+    }
+    if (event.target == reviewModal) {
+        closeReviewModal();
+    }
+}
+
+// Close modals with Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeViewModal();
+        closeReviewModal();
+    }
+});
+
+// Add toast styles
+const toastStyles = document.createElement('style');
+toastStyles.textContent = `
+.toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 15px 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    transform: translateX(400px);
+    transition: transform 0.3s ease;
+    z-index: 10000;
+    max-width: 400px;
+}
+
+.toast.show {
+    transform: translateX(0);
+}
+
+.toast-success {
+    border-left: 4px solid #28a745;
+}
+
+.toast-error {
+    border-left: 4px solid #dc3545;
+}
+
+.toast-info {
+    border-left: 4px solid var(--primary);
+}
+
+.toast-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.toast-content i {
+    font-size: 1.2rem;
+}
+
+.toast-success .toast-content i {
+    color: #28a745;
+}
+
+.toast-error .toast-content i {
+    color: #dc3545;
+}
+
+.toast-info .toast-content i {
+    color: var(--primary);
+}
+`;
+document.head.appendChild(toastStyles);
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Requisition list page loaded');
+});
+</script>
+{% endblock %}

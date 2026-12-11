@@ -1,0 +1,308 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<!-- Role-specific dashboard content -->
+{% if user.role == 'staff' %}
+<!-- Staff Dashboard -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Staff Dashboard</h2>
+        <div class="user-info">
+            <i class="fas fa-user-tie"></i> Welcome, {{ user.username }} (Staff)
+        </div>
+    </div>
+
+    <div class="stock-info">
+        <div class="stock-card">
+            <div class="stock-label">My Requisitions</div>
+            <div class="stock-value">{{ my_requisitions_count }}</div>
+            <div class="stock-desc">Total created</div>
+        </div>
+        <div class="stock-card warning">
+            <div class="stock-label">Pending</div>
+            <div class="stock-value">{{ pending_requisitions_count }}</div>
+            <div class="stock-desc">Awaiting review</div>
+        </div>
+        <div class="stock-card">
+            <div class="stock-label">Approved</div>
+            <div class="stock-value">{{ approved_requisitions_count }}</div>
+            <div class="stock-desc">Ready for processing</div>
+        </div>
+        <div class="stock-card danger">
+            <div class="stock-label">Rejected</div>
+            <div class="stock-value">{{ rejected_requisitions_count }}</div>
+            <div class="stock-desc">Need revision</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Quick Actions</h3>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; padding: 20px;">
+        <button class="btn btn-primary" onclick="createNewRequisition()" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-plus-circle" style="font-size: 2rem;"></i>
+            <span>Create New Requisition</span>
+        </button>
+        <button class="btn btn-success" onclick="location.href='{% url "requisition_list" %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-clipboard-list" style="font-size: 2rem;"></i>
+            <span>View My Requisitions</span>
+        </button>
+    </div>
+</div>
+
+{% elif user.role == 'warehouse' %}
+<!-- Warehouse Staff Dashboard -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Warehouse Dashboard</h2>
+        <div class="user-info">
+            <i class="fas fa-warehouse"></i> Welcome, {{ user.username }} (Warehouse Staff)
+        </div>
+    </div>
+
+    <div class="stock-info">
+        <div class="stock-card">
+            <div class="stock-label">Pending Requisitions</div>
+            <div class="stock-value">{{ pending_requisitions }}</div>
+            <div class="stock-desc">Awaiting review</div>
+        </div>
+        <div class="stock-card">
+            <div class="stock-label">Total Products</div>
+            <div class="stock-value">{{ total_products }}</div>
+            <div class="stock-desc">In inventory</div>
+        </div>
+        <div class="stock-card warning">
+            <div class="stock-label">Low Stock Items</div>
+            <div class="stock-value">{{ low_stock_items }}</div>
+            <div class="stock-desc">Need reordering</div>
+        </div>
+        <div class="stock-card">
+            <div class="stock-label">Active Branches</div>
+            <div class="stock-value">{{ active_branches }}</div>
+            <div class="stock-desc">Managed</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Quick Actions</h3>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; padding: 20px;">
+        <button class="btn btn-primary" onclick="location.href='{% url 'requisition_list' %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-clipboard-check" style="font-size: 2rem;"></i>
+            <span>Review Requisitions</span>
+        </button>
+        <button class="btn btn-success" onclick="location.href='{% url 'inventory_list' %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-boxes" style="font-size: 2rem;"></i>
+            <span>Manage Inventory</span>
+        </button>
+        <button class="btn btn-warning" onclick="location.href='{% url 'branch_list' %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-building" style="font-size: 2rem;"></i>
+            <span>View Branches</span>
+        </button>
+    </div>
+</div>
+
+{% elif user.role == 'purchasing' %}
+<!-- Purchasing Officer Dashboard -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Purchasing Dashboard</h2>
+        <div class="user-info">
+            <i class="fas fa-shopping-cart"></i> Welcome, {{ user.username }} (Purchasing Officer)
+        </div>
+    </div>
+
+    <div class="stock-info">
+        <div class="stock-card">
+            <div class="stock-label">Forwarded Requisitions</div>
+            <div class="stock-value">{{ forwarded_requisitions }}</div>
+            <div class="stock-desc">Awaiting PO creation</div>
+        </div>
+        <div class="stock-card warning">
+            <div class="stock-label">Draft POs</div>
+            <div class="stock-value">{{ draft_pos_count }}</div>
+            <div class="stock-desc">Need completion</div>
+        </div>
+        <div class="stock-card">
+            <div class="stock-label">Active POs</div>
+            <div class="stock-value">{{ active_orders }}</div>
+            <div class="stock-desc">In progress</div>
+        </div>
+        <div class="stock-card danger">
+            <div class="stock-label">Pending Delivery</div>
+            <div class="stock-value">{{ pending_delivery_count }}</div>
+            <div class="stock-desc">Awaiting shipment</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Quick Actions</h3>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; padding: 20px;">
+        <button class="btn btn-primary" onclick="createNewPurchaseOrder()" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-file-invoice" style="font-size: 2rem;"></i>
+            <span>Create Purchase Order</span>
+        </button>
+        <button class="btn btn-success" onclick="location.href='{% url 'purchase_order_list' %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-list" style="font-size: 2rem;"></i>
+            <span>View All POs</span>
+        </button>
+        <button class="btn btn-warning" onclick="location.href='{% url 'requisition_list' %}'" style="flex-direction: column; height: 100px; padding: 20px;">
+            <i class="fas fa-clipboard-list" style="font-size: 2rem;"></i>
+            <span>Forwarded Requisitions</span>
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Activity Section (Common for all roles) -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Activity</h3>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Reference</th>
+                    <th>Details</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for activity in recent_activity %}
+                <tr>
+                    <td>
+                        {% if activity.type == 'requisition' %}
+                            <i class="fas fa-clipboard-list text-primary"></i> Requisition
+                        {% elif activity.type == 'purchase_order' %}
+                            <i class="fas fa-file-invoice text-warning"></i> Purchase Order
+                        {% elif activity.type == 'delivery' %}
+                            <i class="fas fa-truck text-success"></i> Delivery
+                        {% endif %}
+                    </td>
+                    <td>{{ activity.reference }}</td>
+                    <td>{{ activity.entity }}</td>
+                    <td><span class="status status-{{ activity.status_class }}">{{ activity.status }}</span></td>
+                    <td>{{ activity.date }}</td>
+                    <td>
+                        <button class="action-btn action-view" onclick="viewDetails('{{ activity.type }}', '{{ activity.reference }}')">
+                            <i class="fas fa-eye"></i> View
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 20px;">
+                        <i class="fas fa-history" style="font-size: 2rem; color: var(--gray); margin-bottom: 10px;"></i>
+                        <p>No recent activity</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+/* Additional styles for home page */
+.quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    padding: 20px;
+}
+
+.quick-action-btn {
+    flex-direction: column;
+    height: 100px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    transition: all 0.3s ease;
+}
+
+.quick-action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.quick-action-btn i {
+    font-size: 2rem;
+    margin-bottom: 8px;
+}
+
+.text-primary { color: var(--primary); }
+.text-warning { color: var(--warning); }
+.text-success { color: var(--success); }
+.text-danger { color: var(--danger); }
+
+/* Stock card variations */
+.stock-card.warning {
+    border-left-color: var(--warning);
+}
+
+.stock-card.danger {
+    border-left-color: var(--danger);
+}
+
+/* Status colors for activity */
+.status-pending {
+    background-color: #f5f5f5;
+    color: #666;
+    border-color: #ddd;
+}
+
+.status-approved {
+    background-color: #f0f0f0;
+    color: #333;
+    border-color: #ccc;
+}
+
+.status-completed {
+    background-color: #e8e8e8;
+    color: #222;
+    border-color: #bbb;
+}
+
+.status-rejected {
+    background-color: #f5f5f5;
+    color: #888;
+    border-color: #ddd;
+}
+
+.status-draft {
+    background-color: #f9f9f9;
+    color: #777;
+    border-color: #eee;
+}
+</style>
+
+<script>
+// Quick action functions
+function createNewRequisition() {
+    window.location.href = "{% url 'requisition_add' %}";
+}
+
+function createNewPurchaseOrder() {
+    window.location.href = "{% url 'purchase_order_add' %}";
+}
+
+// Add quick action button classes
+document.addEventListener('DOMContentLoaded', function() {
+    const quickActionBtns = document.querySelectorAll('.card:last-of-type .btn');
+    quickActionBtns.forEach(btn => {
+        btn.classList.add('quick-action-btn');
+    });
+});
+</script>
+{% endblock %}

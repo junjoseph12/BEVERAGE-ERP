@@ -1,0 +1,608 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Branches Management</h2>
+        <button class="btn btn-primary" onclick="addNewBranch()">
+            <i class="fas fa-plus"></i> Add New Branch
+        </button>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Branch ID</th>
+                    <th>Branch Name</th>
+                    <th>Location</th>
+                    <th>Contact Person</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for branch in branches %}
+                <tr>
+                    <td>BR{{ branch.branch_id|stringformat:"03d" }}</td>
+                    <td>
+                        <strong>{{ branch.branch_name }}</strong>
+                    </td>
+                    <td>{{ branch.location|default:"Not specified" }}</td>
+                    <td>{{ branch.contact_person|default:"Not specified" }}</td>
+                    <td>{{ branch.phone|default:"Not specified" }}</td>
+                    <td>
+                        {% if branch.is_active %}
+                            <span class="status status-approved">Active</span>
+                        {% else %}
+                            <span class="status status-rejected">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="action-btn action-view" onclick="viewBranch('{{ branch.branch_id }}')" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="action-btn action-edit" onclick="editBranch('{{ branch.branch_id }}')" title="Edit Branch">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            {% if branch.is_active %}
+                            <button class="action-btn action-deactivate" onclick="toggleBranchStatus('{{ branch.branch_id }}', false)" title="Deactivate Branch">
+                                <i class="fas fa-ban"></i>
+                            </button>
+                            {% else %}
+                            <button class="action-btn action-activate" onclick="toggleBranchStatus('{{ branch.branch_id }}', true)" title="Activate Branch">
+                                <i class="fas fa-check"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="empty-state">
+                        <div class="empty-content">
+                            <i class="fas fa-building"></i>
+                            <h3>No Branches Found</h3>
+                            <p>No branches have been added yet. Click "Add New Branch" to create your first branch.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- View Branch Modal -->
+<div id="viewModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Branch Details</h3>
+            <span class="close" onclick="closeViewModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="viewModalBody">
+            <!-- Content will be loaded via AJAX -->
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeViewModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<style>
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.action-btn {
+    width: 35px;
+    height: 35px;
+    border: 1px solid;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+    background-color: white;
+}
+
+.action-view {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.action-view:hover {
+    background: var(--dark);
+    transform: translateY(-1px);
+}
+
+.action-edit {
+    background: #28a745;
+    color: white;
+    border-color: #28a745;
+}
+
+.action-edit:hover {
+    background: #218838;
+    transform: translateY(-1px);
+}
+
+.action-deactivate {
+    background: #ffc107;
+    color: white;
+    border-color: #ffc107;
+}
+
+.action-deactivate:hover {
+    background: #e0a800;
+    transform: translateY(-1px);
+}
+
+.action-activate {
+    background: #17a2b8;
+    color: white;
+    border-color: #17a2b8;
+}
+
+.action-activate:hover {
+    background: #138496;
+    transform: translateY(-1px);
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px !important;
+}
+
+.empty-content {
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.empty-content i {
+    font-size: 4rem;
+    color: var(--gray);
+    margin-bottom: 20px;
+    opacity: 0.5;
+}
+
+.empty-content h3 {
+    color: var(--dark);
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.empty-content p {
+    color: var(--gray);
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: white;
+    margin: 5% auto;
+    padding: 0;
+    border-radius: 8px;
+    width: 80%;
+    max-width: 600px;
+    border: 1px solid var(--border);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    border-bottom: 1px solid var(--border);
+    background: var(--dark);
+    color: white;
+    border-radius: 8px 8px 0 0;
+}
+
+.modal-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.close {
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: color 0.3s;
+    line-height: 1;
+}
+
+.close:hover {
+    color: var(--light);
+}
+
+.modal-body {
+    padding: 25px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.modal-footer {
+    padding: 20px 25px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* Branch Details Styles */
+.branch-details {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+.detail-group {
+    margin-bottom: 15px;
+}
+
+.detail-group label {
+    display: block;
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+}
+
+.detail-group p {
+    margin: 0;
+    color: var(--dark);
+    font-weight: 500;
+    padding: 8px 12px;
+    background: var(--light);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+}
+
+.detail-group .status {
+    display: inline-block;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+/* Status styles */
+.status {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.status-approved {
+    background-color: #d4edda;
+    color: #155724;
+    border-color: #c3e6cb;
+}
+
+.status-rejected {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-color: #f5c6cb;
+}
+
+/* Loading Spinner */
+.loading-spinner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px;
+    min-height: 200px;
+}
+
+.spinner {
+    border: 4px solid var(--light);
+    border-top: 4px solid var(--primary);
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+        gap: 5px;
+    }
+    
+    .action-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 0.8rem;
+    }
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+function addNewBranch() {
+    window.location.href = "{% url 'branch_add' %}";
+}
+
+function editBranch(branchId) {
+    window.location.href = `/branches/edit/${branchId}/`;
+}
+
+function viewBranch(branchId) {
+    const modal = document.getElementById('viewModal');
+    const modalBody = document.getElementById('viewModalBody');
+    
+    // Show loading spinner
+    modalBody.innerHTML = `
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px; color: var(--gray);">Loading branch details...</p>
+        </div>
+    `;
+    
+    modal.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+    
+    // Load branch details via AJAX
+    fetch(`/api/branch/${branchId}/details/`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            modalBody.innerHTML = `
+                <div class="branch-details">
+                    <div class="detail-group">
+                        <label>Branch ID:</label>
+                        <p>BR${data.branch_id.toString().padStart(3, '0')}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Branch Name:</label>
+                        <p>${data.branch_name}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Location:</label>
+                        <p>${data.location || 'Not specified'}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Contact Person:</label>
+                        <p>${data.contact_person || 'Not specified'}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Phone:</label>
+                        <p>${data.phone || 'Not specified'}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Status:</label>
+                        <p><span class="status ${data.is_active ? 'status-approved' : 'status-rejected'}">${data.is_active ? 'Active' : 'Inactive'}</span></p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Created Date:</label>
+                        <p>${data.created_at ? new Date(data.created_at).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                        }) : 'Not available'}</p>
+                    </div>
+                    <div class="detail-group">
+                        <label>Last Updated:</label>
+                        <p>${data.updated_at ? new Date(data.updated_at).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        }) : 'Not available'}</p>
+                    </div>
+                </div>
+            `;
+        })
+        .catch(error => {
+            console.error('Error loading branch details:', error);
+            modalBody.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--danger); margin-bottom: 20px;"></i>
+                    <h4 style="color: var(--dark); margin-bottom: 15px;">Error Loading Details</h4>
+                    <p style="color: var(--gray); margin-bottom: 20px;">Failed to load branch details. Please try again.</p>
+                    <button class="btn btn-primary" onclick="viewBranch('${branchId}')">Retry</button>
+                </div>
+            `;
+        });
+}
+
+function closeViewModal() {
+    document.getElementById('viewModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+function toggleBranchStatus(branchId, activate) {
+    const action = activate ? 'activate' : 'deactivate';
+    const actionText = activate ? 'Activate' : 'Deactivate';
+    const actionColor = activate ? '#17a2b8' : '#ffc107';
+    const actionIcon = activate ? 'check-circle' : 'ban';
+    
+    Swal.fire({
+        title: `${actionText} Branch`,
+        html: `<strong>Are you sure you want to ${action} this branch?</strong><br><br>
+              ${activate ? 
+                'Activating will make this branch available for requisitions and inventory operations.' :
+                'Deactivating will:<br>• Prevent new requisitions from this branch<br>• Hide from active branch lists<br>• Preserve existing data'
+              }`,
+        icon: activate ? 'info' : 'warning',
+        showCancelButton: true,
+        confirmButtonText: `Yes, ${actionText}`,
+        confirmButtonColor: actionColor,
+        cancelButtonText: 'Cancel',
+        reverseButtons: true,
+        customClass: {
+            confirmButton: 'btn',
+            cancelButton: 'btn btn-secondary'
+        },
+        buttonsStyling: false,
+        width: '500px'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show loading
+            Swal.fire({
+                title: 'Processing...',
+                text: `Please wait while we ${action} the branch`,
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            // Call API to toggle status
+            fetch(`/api/branch/${branchId}/toggle-status/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    action: action,
+                    activate: activate
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Success!',
+                        text: data.message,
+                        icon: 'success',
+                        confirmButtonText: 'OK',
+                        confirmButtonColor: '#28a745',
+                        timer: 3000,
+                        timerProgressBar: true
+                    }).then(() => {
+                        // Reload the page to show updated status
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(data.error || 'Unknown error occurred');
+                }
+            })
+            .catch(error => {
+                console.error('Error toggling branch status:', error);
+                Swal.fire({
+                    title: 'Error!',
+                    text: error.message || 'Failed to update branch status. Please try again.',
+                    icon: 'error',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#dc3545'
+                });
+            });
+        }
+    });
+}
+
+// Helper function to get CSRF token
+function getCSRFToken() {
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+    return csrfToken ? csrfToken.value : '';
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('viewModal');
+    if (event.target == modal) {
+        closeViewModal();
+    }
+}
+
+// Close modal with Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeViewModal();
+    }
+});
+
+// Custom SweetAlert styles
+const sweetAlertStyles = document.createElement('style');
+sweetAlertStyles.textContent = `
+.swal2-popup {
+    font-family: inherit;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+.swal2-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--dark);
+}
+
+.swal2-html-container {
+    font-size: 0.95rem;
+    color: var(--dark);
+    line-height: 1.5;
+}
+
+.swal2-actions {
+    margin-top: 20px;
+}
+
+.swal2-confirm, .swal2-cancel {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+}
+
+.swal2-confirm:hover, .swal2-cancel:hover {
+    transform: translateY(-1px);
+}
+
+.swal2-confirm:focus, .swal2-cancel:focus {
+    box-shadow: none;
+}
+
+.swal2-loader {
+    border-color: var(--primary) transparent var(--primary) transparent;
+}
+`;
+document.head.appendChild(sweetAlertStyles);
+</script>
+{% endblock %}

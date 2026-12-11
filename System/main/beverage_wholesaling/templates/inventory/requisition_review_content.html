@@ -1,0 +1,857 @@
+<div class="requisition-review-content">
+    <!-- Status Filter for Warehouse Staff -->
+    {% if user.role == 'warehouse' %}
+    <div class="filter-buttons">
+        <button class="btn btn-outline {% if request.GET.status == None or request.GET.status == 'all' %}active{% endif %}" 
+                onclick="filterRequisitions('all')">All ({{ status_counts.all }})</button>
+        <button class="btn btn-outline {% if request.GET.status == 'pending' %}active{% endif %}" 
+                onclick="filterRequisitions('pending')">Pending ({{ status_counts.pending }})</button>
+        <button class="btn btn-outline {% if request.GET.status == 'under_review' %}active{% endif %}" 
+                onclick="filterRequisitions('under_review')">Under Review ({{ status_counts.under_review }})</button>
+    </div>
+    {% endif %}
+
+    <div class="requisition-info">
+        <div class="info-grid">
+            <div class="info-item">
+                <label>Requisition ID:</label>
+                <span>REQ{{ requisition.regulation_id|stringformat:"03d" }}</span>
+            </div>
+            <div class="info-item">
+                <label>Branch:</label>
+                <span>{{ requisition.branch.branch_name }}</span>
+            </div>
+            <div class="info-item">
+                <label>Requested By:</label>
+                <span>{{ requisition.requested_by.get_full_name|default:requisition.requested_by.username }}</span>
+            </div>
+            <div class="info-item">
+                <label>Date Needed:</label>
+                <span>{{ requisition.date_needed|date:"M d, Y" }}</span>
+            </div>
+            <div class="info-item">
+                <label>Current Status:</label>
+                <span class="status status-{{ requisition.status }}">
+                    {{ requisition.get_status_display }}
+                </span>
+            </div>
+        </div>
+        
+        {% if requisition.notes %}
+        <div class="notes-section">
+            <label>Notes:</label>
+            <p>{{ requisition.notes }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="items-section">
+        <h3>Requested Items</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Requested Quantity</th>
+                    <th>Current Stock</th>
+                    <th>Status</th>
+                    <th>Available Quantity</th>
+                    <th>After Fulfillment</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.product.product_name }}</td>
+                    <td>{{ item.product.category }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>
+                        <span class="{% if item.product.current_stock < item.quantity %}text-danger{% endif %}">
+                            {{ item.product.current_stock }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if item.product.current_stock >= item.quantity %}
+                            <span class="status status-approved">In Stock</span>
+                        {% elif item.product.current_stock > 0 %}
+                            <span class="status status-pending">Partial Stock</span>
+                        {% else %}
+                            <span class="status status-rejected">Out of Stock</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.product.current_stock >= item.quantity %}
+                            {{ item.quantity }}
+                        {% else %}
+                            {{ item.product.current_stock }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.product.current_stock >= item.quantity %}
+                            <span class="text-success">{{ item.product.current_stock|add:"-"|add:item.quantity }}</span>
+                        {% else %}
+                            <span class="text-danger">0</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2"><strong>Total</strong></td>
+                    <td><strong>{{ total_quantity }}</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <!-- Stock Status Summary -->
+    <div class="stock-summary">
+        <h4>Stock Availability Summary</h4>
+        <div class="summary-cards">
+            <div class="summary-card {% if can_fulfill_completely %}available{% else %}unavailable{% endif %}">
+                <i class="fas fa-{% if can_fulfill_completely %}check-circle{% else %}exclamation-triangle{% endif %}"></i>
+                <div class="summary-content">
+                    <h5>{% if can_fulfill_completely %}Fully Available{% else %}Insufficient Stock{% endif %}</h5>
+                    <p>
+                        {% if can_fulfill_completely %}
+                            All items are in stock and can be fulfilled immediately. Stock will be automatically deducted upon approval.
+                        {% else %}
+                            Some items have insufficient stock. Consider forwarding to purchasing.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            
+            {% if out_of_stock_items %}
+            <div class="summary-card out-of-stock">
+                <i class="fas fa-times-circle"></i>
+                <div class="summary-content">
+                    <h5>Out of Stock Items</h5>
+                    <p>The following items are completely out of stock:</p>
+                    <ul>
+                        {% for item in out_of_stock_items %}
+                        <li>{{ item.product.product_name }} (Requested: {{ item.quantity }})</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if low_stock_items %}
+            <div class="summary-card low-stock">
+                <i class="fas fa-exclamation-circle"></i>
+                <div class="summary-content">
+                    <h5>Low Stock Items</h5>
+                    <p>These items will be below minimum stock level after fulfillment:</p>
+                    <ul>
+                        {% for item in low_stock_items %}
+                        <li>{{ item.product.product_name }} (Will be: {{ item.future_stock }} after fulfillment)</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Review Actions -->
+    <div class="review-actions">
+        <form method="post" id="review-form" action="{% url 'submit_requisition_review' requisition.regulation_id %}">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="review-notes">Review Notes (Optional)</label>
+                <textarea name="review_notes" id="review-notes" class="form-control" rows="3" 
+                          placeholder="Add any notes or comments about this requisition...">{{ requisition.review_notes }}</textarea>
+            </div>
+
+            <div class="action-buttons">
+                <!-- Approve & Fulfill - Only show if stock is available -->
+                {% if can_fulfill_completely %}
+                <button type="submit" name="action" value="approve" class="btn btn-success" id="approve-btn">
+                    <i class="fas fa-check"></i> Approve & Fulfill
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-success" disabled title="Cannot approve - insufficient stock">
+                    <i class="fas fa-check"></i> Approve & Fulfill
+                </button>
+                {% endif %}
+                
+                <!-- Forward to Purchasing -->
+                <button type="submit" name="action" value="forward" class="btn btn-info" id="forward-btn">
+                    <i class="fas fa-share"></i> Forward to Purchasing
+                </button>
+                
+                <!-- Reject -->
+                <button type="button" class="btn btn-danger" id="reject-btn">
+                    <i class="fas fa-times"></i> Reject
+                </button>
+            </div>
+            
+            <!-- Hidden reject confirmation -->
+            <div id="reject-confirmation" style="display: none; margin-top: 15px; padding: 15px; background: var(--light); border-radius: 5px;">
+                <p><strong>Are you sure you want to reject this requisition?</strong></p>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm" id="confirm-reject-btn">
+                        <i class="fas fa-check"></i> Confirm Reject
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="cancel-reject">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.requisition-review-content {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+/* Filter Buttons */
+.filter-buttons {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.btn-outline {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--dark);
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+}
+
+.btn-outline:hover {
+    background: var(--hover);
+    border-color: var(--primary);
+}
+
+.btn-outline.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.requisition-info {
+    background: var(--light);
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.info-item label {
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+}
+
+.info-item span {
+    color: var(--dark);
+    font-weight: 500;
+}
+
+.notes-section {
+    border-top: 1px solid var(--border);
+    padding-top: 15px;
+}
+
+.notes-section label {
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 5px;
+}
+
+.notes-section p {
+    margin: 0;
+    color: var(--dark);
+    line-height: 1.5;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+}
+
+.action-buttons .btn {
+    flex: 1;
+    min-width: 150px;
+    padding: 12px 20px;
+    border: 1px solid;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: white;
+}
+
+.action-buttons .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.action-buttons .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+}
+
+.btn-success {
+    background: #28a745 !important;
+    color: white;
+    border-color: #28a745 !important;
+}
+
+.btn-success:hover {
+    background: #218838 !important;
+}
+
+.btn-info {
+    background: #17a2b8 !important;
+    color: white;
+    border-color: #17a2b8 !important;
+}
+
+.btn-info:hover {
+    background: #138496 !important;
+}
+
+.btn-danger {
+    background: #dc3545 !important;
+    color: white;
+    border-color: #dc3545 !important;
+}
+
+.btn-danger:hover {
+    background: #c82333 !important;
+}
+
+.btn-secondary {
+    background: var(--light) !important;
+    color: var(--dark);
+    border-color: var(--border) !important;
+}
+
+.btn-secondary:hover {
+    background: var(--hover) !important;
+}
+
+.btn-sm {
+    padding: 8px 16px;
+    font-size: 0.875rem;
+}
+
+.text-danger {
+    color: #dc3545;
+    font-weight: 600;
+}
+
+.text-success {
+    color: #28a745;
+    font-weight: 600;
+}
+
+/* Stock Summary Styles */
+.stock-summary {
+    margin-bottom: 30px;
+    padding: 20px;
+    background: var(--light);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+.stock-summary h4 {
+    margin-bottom: 15px;
+    color: var(--dark);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 15px;
+}
+
+.summary-card {
+    padding: 15px;
+    border-radius: 8px;
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    border: 1px solid var(--border);
+}
+
+.summary-card.available {
+    background: #d4edda;
+    border-left: 4px solid #28a745;
+}
+
+.summary-card.unavailable {
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+}
+
+.summary-card.out-of-stock {
+    background: #f8d7da;
+    border-left: 4px solid #dc3545;
+}
+
+.summary-card.low-stock {
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+}
+
+.summary-card i {
+    font-size: 1.5rem;
+    margin-top: 5px;
+    flex-shrink: 0;
+}
+
+.summary-card.available i {
+    color: #28a745;
+}
+
+.summary-card.unavailable i {
+    color: #ffc107;
+}
+
+.summary-card.out-of-stock i {
+    color: #dc3545;
+}
+
+.summary-card.low-stock i {
+    color: #ffc107;
+}
+
+.summary-content {
+    flex: 1;
+}
+
+.summary-content h5 {
+    margin: 0 0 8px 0;
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.summary-content p {
+    margin: 0 0 10px 0;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.summary-content ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 0.85rem;
+}
+
+.summary-content li {
+    margin-bottom: 3px;
+    line-height: 1.3;
+}
+
+/* Status styles */
+.status {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.status-approved {
+    background-color: #d4edda;
+    color: #155724;
+    border-color: #c3e6cb;
+}
+
+.status-pending {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-rejected {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-color: #f5c6cb;
+}
+
+.status-under_review {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-forwarded {
+    background-color: #d1ecf1;
+    color: #0c5460;
+    border-color: #bee5eb;
+}
+
+.status-issued {
+    background-color: #e2e3e5;
+    color: #383d41;
+    border-color: #d6d8db;
+}
+
+/* Form Styles */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--dark);
+}
+
+.form-control {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    resize: vertical;
+    min-height: 80px;
+    background: white;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.1);
+}
+
+/* Table Styles */
+.items-section table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+}
+
+.items-section th {
+    background: var(--light);
+    padding: 12px 15px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border-bottom: 1px solid var(--border);
+}
+
+.items-section td {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.items-section tr:hover {
+    background: var(--hover);
+}
+
+.items-section tfoot {
+    background: var(--light);
+    font-weight: 600;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .requisition-review-content {
+        padding: 5px;
+    }
+    
+    .filter-buttons {
+        flex-direction: column;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    
+    .summary-cards {
+        grid-template-columns: 1fr;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons .btn {
+        min-width: 100%;
+    }
+    
+    .items-section {
+        overflow-x: auto;
+    }
+    
+    .items-section table {
+        min-width: 800px;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const rejectBtn = document.getElementById('reject-btn');
+    const rejectConfirmation = document.getElementById('reject-confirmation');
+    const cancelReject = document.getElementById('cancel-reject');
+    const confirmRejectBtn = document.getElementById('confirm-reject-btn');
+    const approveBtn = document.getElementById('approve-btn');
+    const forwardBtn = document.getElementById('forward-btn');
+    const reviewForm = document.getElementById('review-form');
+    
+    let isSubmitting = false;
+
+    // Reject confirmation logic
+    if (rejectBtn) {
+        rejectBtn.addEventListener('click', function() {
+            rejectConfirmation.style.display = 'block';
+            rejectBtn.style.display = 'none';
+        });
+    }
+    
+    if (cancelReject) {
+        cancelReject.addEventListener('click', function() {
+            rejectConfirmation.style.display = 'none';
+            if (rejectBtn) rejectBtn.style.display = 'block';
+        });
+    }
+
+    // Handle confirm reject button click
+    if (confirmRejectBtn) {
+        confirmRejectBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            if (!isSubmitting) {
+                submitForm('reject');
+            }
+        });
+    }
+    
+    // Add confirmation for approve action
+    if (approveBtn && !approveBtn.disabled) {
+        approveBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            if (!isSubmitting && confirm('Are you sure you want to approve and fulfill this requisition?\n\nThis will:\n• Deduct items from main inventory\n• Update branch inventory\n• Change requisition status to "Approved"\n\nThis action cannot be undone.')) {
+                submitForm('approve');
+            }
+        });
+    }
+    
+    // Add confirmation for forward action
+    if (forwardBtn) {
+        forwardBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            if (!isSubmitting && confirm('Are you sure you want to forward this requisition to purchasing?\n\nThis is typically done when items need to be purchased from suppliers.')) {
+                submitForm('forward');
+            }
+        });
+    }
+    
+    // Main form submission function
+    function submitForm(action) {
+        if (isSubmitting) return;
+        
+        isSubmitting = true;
+        const formData = new FormData(reviewForm);
+        formData.set('action', action);
+        
+        // Show loading state for all buttons
+        const buttons = reviewForm.querySelectorAll('button');
+        buttons.forEach(btn => {
+            btn.disabled = true;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            btn.dataset.originalText = originalText;
+        });
+        
+        // Submit via AJAX
+        fetch(reviewForm.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': getCSRFToken()
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                
+                // Close modal and refresh page after a short delay
+                setTimeout(() => {
+                    if (window.parent && window.parent.closeReviewModal) {
+                        window.parent.closeReviewModal();
+                        window.parent.location.reload();
+                    } else {
+                        window.location.reload();
+                    }
+                }, 1500);
+            } else {
+                throw new Error(data.error || 'Unknown error occurred');
+            }
+        })
+        .catch(error => {
+            console.error('Error submitting review:', error);
+            showToast(error.message || 'Failed to submit review', 'error');
+            
+            // Reset buttons
+            buttons.forEach(btn => {
+                btn.disabled = false;
+                if (btn.dataset.originalText) {
+                    btn.innerHTML = btn.dataset.originalText;
+                }
+            });
+            
+            isSubmitting = false;
+        });
+    }
+
+    // Filter functionality for warehouse staff
+    function filterRequisitions(status) {
+        const url = new URL(window.location.href);
+        if (status === 'all') {
+            url.searchParams.delete('status');
+        } else {
+            url.searchParams.set('status', status);
+        }
+        url.searchParams.delete('page'); // Reset to first page
+        window.location.href = url.toString();
+    }
+
+    // Helper function to get CSRF token
+    function getCSRFToken() {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        return csrfToken ? csrfToken.value : '';
+    }
+
+    // Toast notification function
+    function showToast(message, type = 'info') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.innerHTML = `
+            <div class="toast-content">
+                <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                <span>${message}</span>
+            </div>
+        `;
+        
+        // Add to page
+        document.body.appendChild(toast);
+        
+        // Show toast
+        setTimeout(() => toast.classList.add('show'), 100);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }, 3000);
+    }
+
+    // Add toast styles
+    const toastStyles = document.createElement('style');
+    toastStyles.textContent = `
+    .toast {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 15px 20px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        transform: translateX(400px);
+        transition: transform 0.3s ease;
+        z-index: 10000;
+        max-width: 400px;
+    }
+
+    .toast.show {
+        transform: translateX(0);
+    }
+
+    .toast-success {
+        border-left: 4px solid #28a745;
+    }
+
+    .toast-error {
+        border-left: 4px solid #dc3545;
+    }
+
+    .toast-info {
+        border-left: 4px solid var(--primary);
+    }
+
+    .toast-content {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .toast-content i {
+        font-size: 1.2rem;
+    }
+
+    .toast-success .toast-content i {
+        color: #28a745;
+    }
+
+    .toast-error .toast-content i {
+        color: #dc3545;
+    }
+
+    .toast-info .toast-content i {
+        color: var(--primary);
+    }
+    `;
+    document.head.appendChild(toastStyles);
+});
+</script>

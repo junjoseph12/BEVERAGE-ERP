@@ -1,0 +1,454 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Purchase Orders Management</h2>
+        {% if user.role == 'purchasing' %}
+        <a href="{% url 'purchase_order_add' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> New Purchase Order
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>PO ID</th>
+                    <th>Supplier</th>
+                    <th>Requisition ID</th>
+                    <th>Prepared By</th>
+                    <th>Total Amount</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for po in purchase_orders %}
+                <tr>
+                    <td><strong>PO{{ po.po_id|stringformat:"03d" }}</strong></td>
+                    <td>{{ po.selected_supplier.supplier_name }}</td>
+                    <td><strong>REQ{{ po.regulation.regulation_id|stringformat:"03d" }}</strong></td>
+                    <td>{{ po.prepared_by.get_full_name|default:po.prepared_by.username }}</td>
+                    <td>${{ po.total_amount|default:"0.00" }}</td>
+                    <td>
+                        <span class="status status-{{ po.status }}">
+                            {{ po.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ po.created_at|date:"M d, Y" }}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="action-btn action-view" onclick="viewPurchaseOrder('{{ po.po_id }}')" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            {% if po.status == 'draft' and user.role == 'purchasing' %}
+                            <button class="action-btn action-edit" onclick="editPurchaseOrder('{{ po.po_id }}')" title="Edit Purchase Order">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            {% endif %}
+                            {% if po.status != 'completed' and po.status != 'cancelled' and user.role == 'purchasing' %}
+                            <button class="action-btn action-review" onclick="updatePOStatus('{{ po.po_id }}')" title="Update Status">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="empty-state">
+                        <div class="empty-content">
+                            <i class="fas fa-file-invoice"></i>
+                            <h3>No Purchase Orders Found</h3>
+                            <p>
+                                {% if user.role == 'purchasing' %}
+                                You haven't created any purchase orders yet.
+                                {% else %}
+                                There are no purchase orders available for viewing.
+                                {% endif %}
+                            </p>
+                            {% if user.role == 'purchasing' %}
+                            <a href="{% url 'purchase_order_add' %}" class="btn btn-primary">
+                                <i class="fas fa-plus"></i> Create First Purchase Order
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Status Update Modal -->
+<div id="statusModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Update Purchase Order Status</h3>
+            <span class="close" onclick="closeStatusModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="statusForm" method="post">
+                {% csrf_token %}
+                <input type="hidden" id="po_id" name="po_id">
+                <div class="form-group">
+                    <label for="status">New Status:</label>
+                    <select name="status" id="status" class="form-control" required>
+                        <option value="draft">Draft</option>
+                        <option value="sent">Sent to Supplier</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Status</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.table-container {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border: 1px solid var(--border);
+}
+
+th {
+    background: var(--light);
+    padding: 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border-bottom: 1px solid var(--border);
+}
+
+td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+tr:hover {
+    background: var(--hover);
+}
+
+.status {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid;
+}
+
+.status-draft {
+    background-color: #f5f5f5;
+    color: #666;
+    border-color: #ddd;
+}
+
+.status-sent {
+    background-color: #f0f8ff;
+    color: #0066cc;
+    border-color: #b3d9ff;
+}
+
+.status-confirmed {
+    background-color: #f0fff0;
+    color: #006600;
+    border-color: #b3ffb3;
+}
+
+.status-completed {
+    background-color: #f0f0f0;
+    color: #333;
+    border-color: #ccc;
+}
+
+.status-cancelled {
+    background-color: #fff0f0;
+    color: #cc0000;
+    border-color: #ffb3b3;
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.action-btn {
+    width: 35px;
+    height: 35px;
+    border: 1px solid;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+    background-color: white;
+}
+
+.action-view {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.action-view:hover {
+    background: var(--dark);
+    transform: translateY(-1px);
+}
+
+.action-edit {
+    background: var(--warning);
+    color: white;
+    border-color: var(--warning);
+}
+
+.action-edit:hover {
+    background: var(--dark);
+    transform: translateY(-1px);
+}
+
+.action-review {
+    background: var(--info);
+    color: white;
+    border-color: var(--info);
+}
+
+.action-review:hover {
+    background: var(--dark);
+    transform: translateY(-1px);
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px !important;
+}
+
+.empty-content {
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.empty-content i {
+    font-size: 4rem;
+    color: var(--gray);
+    margin-bottom: 20px;
+    opacity: 0.5;
+}
+
+.empty-content h3 {
+    color: var(--dark);
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.empty-content p {
+    color: var(--gray);
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: white;
+    margin: 10% auto;
+    padding: 0;
+    border-radius: 8px;
+    width: 80%;
+    max-width: 500px;
+    border: 1px solid var(--border);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    border-bottom: 1px solid var(--border);
+    background: var(--dark);
+    color: white;
+    border-radius: 8px 8px 0 0;
+}
+
+.modal-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.close {
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: color 0.3s;
+    line-height: 1;
+}
+
+.close:hover {
+    color: var(--light);
+}
+
+.modal-body {
+    padding: 25px;
+}
+
+.modal-footer {
+    padding: 20px 25px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* Form Styles */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--dark);
+}
+
+.form-control {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background: white;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.1);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .table-container {
+        overflow-x: auto;
+    }
+    
+    .modal-content {
+        width: 95%;
+        margin: 5% auto;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+        gap: 5px;
+    }
+    
+    .action-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 0.8rem;
+    }
+}
+</style>
+
+<script>
+// View Purchase Order
+function viewPurchaseOrder(poId) {
+    window.location.href = `/purchase-orders/view/${poId}/`;
+}
+
+// Edit Purchase Order
+function editPurchaseOrder(poId) {
+    window.location.href = `/purchase-orders/edit/${poId}/`;
+}
+
+// Update PO Status
+function updatePOStatus(poId) {
+    const modal = document.getElementById('statusModal');
+    const poIdField = document.getElementById('po_id');
+    
+    poIdField.value = poId;
+    modal.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeStatusModal() {
+    document.getElementById('statusModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+// Handle status form submission
+document.getElementById('statusForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const poId = formData.get('po_id');
+    
+    fetch(`/purchase-orders/update-status/${poId}/`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(response => {
+        if (response.ok) {
+            closeStatusModal();
+            window.location.reload();
+        } else {
+            alert('Error updating status');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating status');
+    });
+});
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('statusModal');
+    if (event.target == modal) {
+        closeStatusModal();
+    }
+}
+
+// Close modal with Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeStatusModal();
+    }
+});
+</script>
+{% endblock %}

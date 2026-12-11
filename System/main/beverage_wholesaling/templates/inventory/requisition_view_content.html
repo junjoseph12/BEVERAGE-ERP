@@ -1,0 +1,378 @@
+<div class="requisition-details-content">
+    <div class="requisition-info">
+        <div class="info-grid">
+            <div class="info-item">
+                <label>Requisition ID:</label>
+                <span>REQ{{ requisition.regulation_id|stringformat:"03d" }}</span>
+            </div>
+            <div class="info-item">
+                <label>Branch:</label>
+                <span>{{ requisition.branch.branch_name }}</span>
+            </div>
+            <div class="info-item">
+                <label>Requested By:</label>
+                <span>{{ requisition.requested_by.get_full_name|default:requisition.requested_by.username }}</span>
+            </div>
+            <div class="info-item">
+                <label>Date Needed:</label>
+                <span>{{ requisition.date_needed|date:"M d, Y" }}</span>
+            </div>
+            <div class="info-item">
+                <label>Current Status:</label>
+                <span class="status status-{{ requisition.status }}">
+                    {{ requisition.get_status_display }}
+                </span>
+            </div>
+            {% if requisition.reviewed_by %}
+            <div class="info-item">
+                <label>Reviewed By:</label>
+                <span>{{ requisition.reviewed_by.get_full_name|default:requisition.reviewed_by.username }}</span>
+            </div>
+            {% endif %}
+            {% if requisition.reviewed_at %}
+            <div class="info-item">
+                <label>Reviewed At:</label>
+                <span>{{ requisition.reviewed_at|date:"M d, Y H:i" }}</span>
+            </div>
+            {% endif %}
+            {% if requisition.approved_at %}
+            <div class="info-item">
+                <label>Approved At:</label>
+                <span>{{ requisition.approved_at|date:"M d, Y H:i" }}</span>
+            </div>
+            {% endif %}
+            {% if requisition.rejected_at %}
+            <div class="info-item">
+                <label>Rejected At:</label>
+                <span>{{ requisition.rejected_at|date:"M d, Y H:i" }}</span>
+            </div>
+            {% endif %}
+            {% if requisition.forwarded_at %}
+            <div class="info-item">
+                <label>Forwarded At:</label>
+                <span>{{ requisition.forwarded_at|date:"M d, Y H:i" }}</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        {% if requisition.notes %}
+        <div class="notes-section">
+            <label>Request Notes:</label>
+            <p>{{ requisition.notes }}</p>
+        </div>
+        {% endif %}
+        
+        {% if requisition.review_notes %}
+        <div class="notes-section">
+            <label>Review Notes:</label>
+            <p>{{ requisition.review_notes }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="items-section">
+        <h3>Requested Items</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Requested Quantity</th> 
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.product.product_name }}</td>
+                    <td>{{ item.product.category }}</td>
+                    <td>{{ item.quantity }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2"><strong>Total</strong></td>
+                    <td><strong>{{ total_quantity }}</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<style>
+.requisition-details-content {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.requisition-info {
+    background: var(--light);
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.info-item label {
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+}
+
+.info-item span {
+    color: var(--dark);
+    font-weight: 500;
+}
+
+.notes-section {
+    border-top: 1px solid var(--border);
+    padding-top: 15px;
+    margin-top: 15px;
+}
+
+.notes-section label {
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 5px;
+}
+
+.notes-section p {
+    margin: 0;
+    color: var(--dark);
+    line-height: 1.5;
+    background: white;
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+}
+
+.text-danger {
+    color: #dc3545;
+    font-weight: 600;
+}
+
+.text-success {
+    color: #28a745;
+    font-weight: 600;
+}
+
+/* Stock Summary Styles */
+.stock-summary {
+    margin-bottom: 30px;
+    padding: 20px;
+    background: var(--light);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+.stock-summary h4 {
+    margin-bottom: 15px;
+    color: var(--dark);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 15px;
+}
+
+.summary-card {
+    padding: 15px;
+    border-radius: 8px;
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    border: 1px solid var(--border);
+}
+
+.summary-card.available {
+    background: #d4edda;
+    border-left: 4px solid #28a745;
+}
+
+.summary-card.unavailable {
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+}
+
+.summary-card.out-of-stock {
+    background: #f8d7da;
+    border-left: 4px solid #dc3545;
+}
+
+.summary-card.low-stock {
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+}
+
+.summary-card i {
+    font-size: 1.5rem;
+    margin-top: 5px;
+    flex-shrink: 0;
+}
+
+.summary-card.available i {
+    color: #28a745;
+}
+
+.summary-card.unavailable i {
+    color: #ffc107;
+}
+
+.summary-card.out-of-stock i {
+    color: #dc3545;
+}
+
+.summary-card.low-stock i {
+    color: #ffc107;
+}
+
+.summary-content {
+    flex: 1;
+}
+
+.summary-content h5 {
+    margin: 0 0 8px 0;
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.summary-content p {
+    margin: 0 0 10px 0;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.summary-content ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 0.85rem;
+}
+
+.summary-content li {
+    margin-bottom: 3px;
+    line-height: 1.3;
+}
+
+/* Status styles */
+.status {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.status-approved {
+    background-color: #d4edda;
+    color: #155724;
+    border-color: #c3e6cb;
+}
+
+.status-pending {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-rejected {
+    background-color: #f8d7da;
+    color: #721c24;
+    border-color: #f5c6cb;
+}
+
+.status-under_review {
+    background-color: #fff3cd;
+    color: #856404;
+    border-color: #ffeaa7;
+}
+
+.status-forwarded {
+    background-color: #d1ecf1;
+    color: #0c5460;
+    border-color: #bee5eb;
+}
+
+.status-issued {
+    background-color: #e2e3e5;
+    color: #383d41;
+    border-color: #d6d8db;
+}
+
+/* Table Styles */
+.items-section table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+}
+
+.items-section th {
+    background: var(--light);
+    padding: 12px 15px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark);
+    border-bottom: 1px solid var(--border);
+}
+
+.items-section td {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.items-section tr:hover {
+    background: var(--hover);
+}
+
+.items-section tfoot {
+    background: var(--light);
+    font-weight: 600;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .requisition-details-content {
+        padding: 5px;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    
+    .summary-cards {
+        grid-template-columns: 1fr;
+    }
+    
+    .items-section {
+        overflow-x: auto;
+    }
+    
+    .items-section table {
+        min-width: 800px;
+    }
+}
+</style>

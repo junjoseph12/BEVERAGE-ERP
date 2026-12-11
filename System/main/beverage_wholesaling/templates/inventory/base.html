@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Management - Beverage System</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #1a1a1a;
+            --secondary: #333333;
+            --accent: #555555;
+            --light: #f0f0f0;
+            --dark: #0a0a0a;
+            --gray: #888888;
+            --success: #2e2e2e;
+            --warning: #3a3a3a;
+            --danger: #4a4a4a;
+            --border: #e0e0e0;
+            --card-bg: #ffffff;
+            --hover: #f5f5f5;
+        }
+
+        body {
+            background-color: #fafafa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header Styles */
+        header {
+            background-color: var(--dark);
+            color: white;
+            padding: 20px 0;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo i {
+            font-size: 2.5rem;
+        }
+
+        .logo h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .user-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logout-btn {
+            background-color: var(--primary);
+            color: white;
+            border: 1px solid var(--accent);
+            padding: 8px 15px;
+            cursor: pointer;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .logout-btn:hover {
+            background-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            background-color: white;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
+        }
+
+        .nav-tab {
+            padding: 15px 25px;
+            cursor: pointer;
+            text-align: center;
+            flex: 1;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            color: var(--dark);
+            text-decoration: none;
+            display: block;
+            border-right: 1px solid var(--border);
+        }
+
+        .nav-tab:last-child {
+            border-right: none;
+        }
+
+        .nav-tab.active {
+            background-color: var(--dark);
+            color: white;
+        }
+
+        .nav-tab:hover:not(.active) {
+            background-color: var(--hover);
+        }
+
+        /* Card Styles */
+        .card {
+            background-color: var(--card-bg);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        /* Button Styles */
+        .btn {
+            padding: 10px 20px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            font-size: 14px;
+            background-color: white;
+            color: var(--dark);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--dark);
+            transform: translateY(-2px);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+
+        .btn-success:hover {
+            background-color: var(--dark);
+        }
+
+        .btn-warning {
+            background-color: var(--warning);
+            color: white;
+            border-color: var(--warning);
+        }
+
+        .btn-warning:hover {
+            background-color: var(--dark);
+        }
+
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+            border-color: var(--danger);
+        }
+
+        .btn-danger:hover {
+            background-color: var(--dark);
+        }
+
+        .btn-secondary {
+            background-color: var(--light);
+            color: var(--dark);
+            border-color: var(--border);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--hover);
+        }
+
+        /* Table Styles */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: var(--light);
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        tr:hover {
+            background-color: var(--hover);
+        }
+
+        /* Status Styles */
+        .status {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border: 1px solid;
+        }
+
+        .status-pending {
+            background-color: #f5f5f5;
+            color: #666;
+            border-color: #ddd;
+        }
+
+        .status-approved {
+            background-color: #f0f0f0;
+            color: #333;
+            border-color: #ccc;
+        }
+
+        .status-completed {
+            background-color: #e8e8e8;
+            color: #222;
+            border-color: #bbb;
+        }
+
+        .status-rejected {
+            background-color: #f5f5f5;
+            color: #888;
+            border-color: #ddd;
+        }
+
+        .status-draft {
+            background-color: #f9f9f9;
+            color: #777;
+            border-color: #eee;
+        }
+
+        /* Action Buttons */
+        .action-btn {
+            padding: 6px 12px;
+            border: 1px solid;
+            cursor: pointer;
+            font-size: 0.85rem;
+            margin-right: 5px;
+            text-decoration: none;
+            display: inline-block;
+            background-color: white;
+        }
+
+        .action-view {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .action-edit {
+            background-color: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+
+        .action-review {
+            background-color: var(--warning);
+            color: white;
+            border-color: var(--warning);
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            color: white;
+            font-weight: 500;
+            z-index: 1100;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+            background-color: var(--dark);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast-success {
+            background-color: var(--success);
+        }
+
+        .toast-warning {
+            background-color: var(--warning);
+        }
+
+        .toast-danger {
+            background-color: var(--danger);
+        }
+
+        .toast-info {
+            background-color: var(--primary);
+        }
+
+        /* Stock Cards */
+        .stock-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stock-card {
+            background-color: #f8f9fa;
+            padding: 15px;
+            text-align: center;
+            border-left: 4px solid var(--primary);
+            border: 1px solid var(--border);
+        }
+
+        .stock-card.warning {
+            border-left-color: var(--warning);
+        }
+
+        .stock-card.danger {
+            border-left-color: var(--danger);
+        }
+
+        .stock-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+
+        .stock-label {
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        .stock-desc {
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+
+        .text-primary { color: var(--primary); }
+        .text-warning { color: var(--warning); }
+        .text-success { color: var(--success); }
+
+        /* Role Badge */
+        .role-badge {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .user-section {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .nav-tabs {
+                flex-direction: column;
+            }
+            
+            .nav-tab {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+            
+            .nav-tab:last-child {
+                border-bottom: none;
+            }
+            
+            .card-header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-warehouse"></i>
+                    <h1>M&V Beverages</h1>
+                </div>
+                <div class="user-section">
+                    <div class="user-info">
+                        <i class="fas fa-user-circle"></i> 
+                        {% if user.is_authenticated %}
+                            {{ user.username }} <span class="role-badge">{{ user.get_role_display }}</span>
+                        {% else %}
+                            Guest User
+                        {% endif %}
+                    </div>
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'logout' %}" class="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        {% if user.is_authenticated %}
+        <div class="nav-tabs">
+            <!-- Common tabs for all roles -->
+            <a href="{% url 'home' %}" class="nav-tab {% if request.path == '/home' %}active{% endif %}" data-tab="home">
+                <i class="fas fa-home"></i> Dashboard
+            </a>
+            
+            <!-- Staff specific tabs -->
+            {% if user.role == 'staff' %}
+            <a href="{% url 'requisition_list' %}" class="nav-tab {% if 'requisitions' in request.path %}active{% endif %}" data-tab="requisitions">
+                <i class="fas fa-clipboard-list"></i> My Requisitions
+            </a>
+            <a href="{% url 'requisition_add' %}" class="nav-tab {% if 'requisitions/add' in request.path %}active{% endif %}" data-tab="create-requisition">
+                <i class="fas fa-plus-circle"></i> Create Requisition
+            </a>
+            {% endif %}
+            
+            <!-- Warehouse staff specific tabs -->
+            {% if user.role == 'warehouse' %}
+            <a href="{% url 'requisition_list' %}" class="nav-tab {% if 'requisitions' in request.path %}active{% endif %}" data-tab="requisitions">
+                <i class="fas fa-clipboard-check"></i> Review Requisitions
+            </a>
+            <a href="{% url 'inventory_list' %}" class="nav-tab {% if 'inventory' in request.path %}active{% endif %}" data-tab="inventory">
+                <i class="fas fa-boxes"></i> Inventory
+            </a>
+            <a href="{% url 'branch_list' %}" class="nav-tab {% if 'branches' in request.path %}active{% endif %}" data-tab="branches">
+                <i class="fas fa-building"></i> Branches
+            </a>
+            {% endif %}
+            
+            <!-- Purchasing officer specific tabs -->
+            {% if user.role == 'purchasing' %}
+            <a href="{% url 'purchase_order_list' %}" class="nav-tab {% if 'purchase-orders' in request.path %}active{% endif %}" data-tab="purchase-orders">
+                <i class="fas fa-file-invoice"></i> Purchase Orders
+            </a>
+            <a href="{% url 'purchase_order_add' %}" class="nav-tab {% if 'purchase-orders/add' in request.path %}active{% endif %}" data-tab="create-po">
+                <i class="fas fa-plus-circle"></i> Create PO
+            </a>
+            <a href="{% url 'requisition_list' %}" class="nav-tab {% if 'requisitions' in request.path %}active{% endif %}" data-tab="requisitions">
+                <i class="fas fa-clipboard-list"></i> Forwarded Requisitions
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <main>
+            {% block content %}
+            {% endblock %}
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Toast notification function
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast';
+            toast.classList.add(`toast-${type}`, 'show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Generic view details function
+        function viewDetails(type, id) {
+            showToast(`Viewing ${type} ${id}`, 'info');
+            // In real implementation, redirect to detail page
+            // window.location.href = `/${type}/${id}/`;
+        }
+
+        // Generic edit function
+        function editItem(type, id) {
+            showToast(`Editing ${type} ${id}`, 'warning');
+            // In real implementation, redirect to edit page
+            // window.location.href = `/${type}/${id}/edit/`;
+        }
+
+        // Generic review function
+        function reviewItem(type, id) {
+            showToast(`Reviewing ${type} ${id}`, 'info');
+            // In real implementation, redirect to review page
+            // window.location.href = `/${type}/${id}/review/`;
+        }
+
+        // Add new branch
+        function addNewBranch() {
+            window.location.href = "{% url 'branch_add' %}";
+        }
+
+        // Create new requisition
+        function createNewRequisition() {
+            window.location.href = "{% url 'requisition_add' %}";
+        }
+
+        // Create new purchase order
+        function createNewPurchaseOrder() {
+            window.location.href = "{% url 'purchase_order_add' %}";
+        }
+
+        // Page load actions
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Page loaded successfully');
+            // Show role-specific welcome message
+            {% if user.is_authenticated %}
+            showToast(`Welcome, {{ user.get_role_display }}!`, 'success');
+            {% endif %}
+        });
+    </script>
+</body>
+</html>
